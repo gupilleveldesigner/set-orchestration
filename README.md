@@ -62,6 +62,10 @@ git clone https://github.com/gupilleveldesigner/set-orchestration.git "$HOME\.cl
 | "○○한테 이어서 …" | 맥락을 가진 기존 세션에 후속 작업을 보냅니다 |
 | "오케스트레이션 해제", "직접 해줘" | 모드를 끕니다 |
 
+## 오케스트레이션 보드
+
+카드로 일을 맡기고 결정하는 보드(`assets/board.html`)가 함께 들어 있습니다. 보드의 버튼은 로컬 런처 서버(`server/server.mjs`, MCP)를 부릅니다. PC마다 한 번 해야 하는 설정은 `references/board.md`의 "처음 설치"에 있습니다. 새 PC에서 처음 설치 전체와 macOS·Linux 링크 열기는 아직 시험하지 않았습니다.
+
 ## 업데이트·삭제
 
 ```bash
