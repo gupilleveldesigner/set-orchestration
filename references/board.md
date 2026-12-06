@@ -9,11 +9,24 @@
 | 무엇 | 어디 | 누가 쓴다 |
 |---|---|---|
 | 보드 페이지 | 등록부의 `boardUrl` (claude.ai 아티팩트) | 사용자가 본다 |
-| 보드 데이터 | 그 아티팩트의 db (`ArtifactData` 도구) | 보드와 세션들 |
+| 보드 데이터 | 그 아티팩트의 db (아래 "도구 이름") | 보드와 세션들 |
 | 등록부 | `~/.claude/board-projects.json` | `<skill>/scripts/register.mjs`만 |
 | 우편함 | `~/.claude/board-inbox/<프로젝트 id>/new`, `done` | 런처 서버가 넣고 총괄 세션이 처리 |
 | 런처 서버 | 로컬 MCP 서버 `board-launcher` (`open_in_claude_app`, `post_to_inbox`, `open_session_in_claude_app`). 소스는 `<skill>/server/server.mjs` | 보드의 버튼 |
 | 보드 소스 정본 | `<skill>/assets/board.html` | 보드를 고칠 때만 |
+
+**도구 이름**: 아티팩트 도구 이름은 환경마다 다르다. 아티팩트 MCP(`mcp__claude-artifacts__*`)가 있으면 그것을 쓰고, 없으면 옛 이름(`Artifact`, `ArtifactData`)을 쓴다.
+
+| 할 일 | 아티팩트 MCP | 옛 이름 |
+|---|---|---|
+| 보드 게시·재게시 | `publish_files` (`as: "index.html"`, `path`: board.html 절대경로) | `Artifact` (`file_path`) |
+| 권한 선언 | `read_declaration` 뒤 `declare_capabilities` | `Artifact`의 `capabilities` |
+| 보드 읽기 | `get_artifact`, `read_artifact` | `Artifact` `read` |
+| db 읽기 | `db_get`, `db_list`, `db_query` | `ArtifactData` get/list/query |
+| db 쓰기 | `db_write` (`op`: set/merge/update/delete). 이미 있는 문서는 먼저 읽어 `version`을 `ifVersion`으로 넘긴다 | `ArtifactData` set/update/delete |
+| 검토 이미지 | `upload_asset` | `Artifact` (`asset: true`) |
+
+`publish_files`와 `upload_asset`은 세션이 읽도록 허락된 폴더의 파일만 붙인다. 스킬 폴더(`~/.claude/skills/…`)의 `board.html`이 거부되면 작업 폴더에 임시 이름으로 복사해 그 경로로 게시하고, 게시한 뒤 복사본을 지운다.
 
 런처 서버는 `project` 인자가 있으면 등록부에서 폴더를 찾는다. 폴더 경로를 보드 페이지에서 받지 않는다. 그래서 새 폴더를 허용하는 길은 등록 절차 하나뿐이다.
 
@@ -29,7 +42,7 @@
 
    - Node.js가 필요하다. 앱이 `node`를 찾지 못하면 `command`에 node 실행 파일의 절대경로를 적는다.
    - 스킬 폴더를 옮기면 이 경로도 고쳐야 한다.
-2. **보드 게시**: `Artifact` 도구로 `<skill>/assets/board.html`을 새 아티팩트로 게시한다(`url` 없이). `capabilities`는 아래 그대로 넘기고, 넘기기 전에 `artifact-capabilities` 스킬을 읽는다.
+2. **보드 게시**: 게시 도구로 `<skill>/assets/board.html`을 새 아티팩트로 게시한다(`slug`·`url` 없이). 권한은 아래 선언 그대로 준다. 아티팩트 MCP면 게시한 뒤 `declare_capabilities`로, 옛 도구면 게시할 때 `capabilities`로 함께 넘긴다. 주기 전에 `artifact-capabilities` 스킬이 있으면 읽는다.
 
    ```json
    {"assets":{},"db":{},"mcp":{"servers":[{"server":"host:board-launcher","tools":["open_in_claude_app","post_to_inbox","open_session_in_claude_app"]}]},"user":{}}
@@ -50,7 +63,8 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
    - "등록부를 읽지 못했습니다"로 끝나면 덮어쓰지 말고 사용자에게 알린 뒤 보드 없이 진행한다.
    - 호출한 스킬이 이름을 넘겼으면 `--name "<이름>"`을 붙인다.
    - `boardUrl`이 빈 값이면 위 "처음 설치"를 따른다.
-3. **프로젝트 문서**: `ArtifactData`로 `projects/<id>`를 `get`한다.
+   - **보드 판 확인**: `boardUrl`이 있으면 게시된 보드의 앞 다섯 줄만 읽어(`read_artifact`에 `limit: 5`) `<meta name="board-version">` 값을 `<skill>/assets/board.html`의 값과 비교한다. 게시된 쪽에 값이 없거나 로컬 값이 더 크면(날짜 문자열 비교) 아래 "보드를 고칠 때" 2번대로 다시 게시하고 "보드를 <로컬 값> 판으로 올렸습니다"라고 한 줄 알린다. 스킬을 업데이트(`git pull`)한 사람의 보드가 이 단계에서 새 판이 된다. 게시된 쪽이 같거나 더 크면 건드리지 않는다.
+3. **프로젝트 문서**: db에서 `projects/<id>`를 읽는다.
    - 없으면 `set`으로 만든다. 값은 아래 "프로젝트 문서 기본값"에, 호출한 스킬이 넘긴 초기값이 있으면 그것을 덮어 쓴다.
    - 있으면 다른 필드는 건드리지 않는다. 호출한 스킬이 넘긴 초기값도 쓰지 않는다(사용자가 보드에서 고친 값을 지키기 위해서다).
    - `boardUrl`만은 없거나 등록부 값과 다르면 `update`한다. 보드는 자기 주소를 모르므로, 지시문에 넣을 주소를 이 필드에서 읽는다.
@@ -59,7 +73,7 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
    - 넘겨받거나 비어 있으면 `update`로 `orchestrator: {name, id, asOf: "<오늘 YYYY-MM-DD>"}`를 적는다. 이 세션의 id를 확인할 수 없으면 `id`는 빈 문자열로 둔다.
 5. **결과 보고**: 프로젝트 id와 보드 주소를 한 줄로 알린다.
 
-보드나 `ArtifactData`, 런처에 닿지 않으면 멈추지 않는다. "보드에 연결하지 못해 보드 없이 진행합니다"라고 한 번 알리고 계속한다.
+보드나 db, 런처에 닿지 않으면 멈추지 않는다. "보드에 연결하지 못해 보드 없이 진행합니다"라고 한 번 알리고 계속한다.
 
 ### 프로젝트 문서 기본값
 
@@ -128,7 +142,7 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
    - 둘째 줄 `- 프로젝트: <id>`가 이 프로젝트의 id여야 한다.
    - 둘 중 하나라도 다르면 실행하지 않는다. 사용자에게 알리고 `done/`으로 옮긴다.
    - 첫 줄이 전체 점검이면 3~5번 대신 아래 "전체 점검"을 따르고 6번으로 간다.
-3. **카드 확인**: `ArtifactData`로 `cards/<카드 id>`를 읽는다.
+3. **카드 확인**: db에서 `cards/<카드 id>`를 읽는다.
    - 카드가 없거나 `lane`이 `done`이면 사용자에게 알린다.
    - 맡기기 요청인데 이미 `doing`이고 `session`이 적혀 있으면 중복이다. 새로 실행하지 않고 `note` 앞에 "이미 <이름>이 진행 중"이라고 적는다.
 4. **일 넘기기**
@@ -205,7 +219,7 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
   - `note`를 바꿀 때 기존 `note`의 산출물 경로와 경과는 `history`로 옮겨 잃지 않는다. `note`와 `detail`에는 지금 확인할 것만 남긴다.
   - `verify` 카드의 `detail`은 확인할 것 2~3줄과 최종 결과만 둔다. 지난 선택지, 해시, 회차 경과는 `history`로 옮기고, 길면 파일로 넘겨 경로를 `sources`에 둔다. `reviewImages`는 최종 판만 남긴다. 확인 대기 카드가 여러 장 쌓였을 때 카드마다 경과가 길면 사용자가 무엇을 확인할지 찾지 못한다.
 - **다시 묻는 `decide` 카드**: `detail`부터 새 질문 내용으로 바꾼다. 보드는 `detail`을 맨 위에 띄운다. `decision`, `decidedAt`, `decisionQueuedAt`은 `__delete__`로 지운다. `decidedAt`이 남으면 보드가 `detail`을 지난 기록으로 접는다.
-- **검토 이미지**: `Artifact` 도구로 보드를 한 번 `read`한 뒤 `{url: <boardUrl>, file_path: <이미지 절대경로>, asset: true}`로 올리고, 결과의 32자 id를 `reviewImages`에 넣는다. 배열은 통째로 바뀌므로 기존 항목을 읽어 합쳐서 쓴다. 한도는 SVG 2 MiB, 그 밖의 이미지 20 MiB다.
+- **검토 이미지**: `upload_asset`으로 보드에 올린다(옛 도구: 보드를 한 번 `read`한 뒤 `{url: <boardUrl>, file_path: <이미지 절대경로>, asset: true}`). 결과의 32자 자산 id(또는 url의 `/_blob/<id>`)를 `reviewImages`에 넣는다. 배열은 통째로 바뀌므로 기존 항목을 읽어 합쳐서 쓴다. 한도는 SVG 2 MiB, 그 밖의 이미지 20 MiB다.
 
 ## 원격 반영 (푸시·배포)
 
@@ -227,8 +241,8 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
 
 ## 보드를 고칠 때
 
-1. `<skill>/assets/board.html`을 고친다.
-2. `Artifact` 도구로 `boardUrl`을 `read`한 뒤(다른 곳에서 고친 버전이 있는지 확인), `{url: <boardUrl>, file_path: "<skill>/assets/board.html"}`로 게시한다. `capabilities`는 넘기지 않는다. 넘기지 않으면 저장된 권한(`assets`, `db`, `mcp`의 `host:board-launcher` 도구 3개, `user`)이 그대로 유지된다. 보드가 부르는 런처 도구를 늘릴 때만 전체 선언을 다시 넘긴다. 보드는 열릴 때 이 서버 사용을 한 번 묻는다.
+1. `<skill>/assets/board.html`을 고치고 `<meta name="board-version">` 값을 오늘 날짜(`YYYY-MM-DD`)로 올린다. 같은 날 두 번 고치면 뒤에 `b`, `c`를 붙인다. 이 값이 올라가야 다른 사람의 보드도 "보드 판 확인"에서 새 판이 된다.
+2. `boardUrl`의 현재 버전을 읽은 뒤(`get_artifact`, 옛 도구는 `read`. 다른 곳에서 고친 버전이 있는지 확인), `board.html`을 그 아티팩트에 다시 게시한다. 아티팩트 MCP면 `publish_files`에 `slug`, `base_version`, `files: [{as: "index.html", path: "<skill>/assets/board.html"}]`, 옛 도구면 `{url: <boardUrl>, file_path: "<skill>/assets/board.html"}`. 권한은 다시 주지 않는다. 주지 않으면 저장된 권한(`assets`, `db`, `mcp`의 `host:board-launcher` 도구 3개, `user`)이 그대로 유지된다. 보드가 부르는 런처 도구를 늘릴 때만 전체 선언을 다시 넘긴다. 보드는 열릴 때 이 서버 사용을 한 번 묻는다.
 3. 런처 서버(`<skill>/server/server.mjs`)를 고쳤으면 `node "<skill>/server/server.test.mjs"`를 돌리고, Claude 앱을 완전히 껐다 켜야 반영된다고 사용자에게 알린다.
 
 서버에 `BOARD_DEFAULT_FOLDER`를 주면 `project` 없이 부르는 옛 보드도 받는다. 서버를 고칠 때 `project`가 없는 호출의 동작을 바꾸지 않는다.
