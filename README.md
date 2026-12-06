@@ -72,6 +72,8 @@ git clone https://github.com/gupilleveldesigner/set-orchestration.git "$HOME\.cl
 git -C ~/.claude/skills/set-orchestration pull
 ```
 
+업데이트한 뒤 `/set-orchestration`을 처음 부를 때, 이미 게시해 둔 보드가 옛 판이면 새 판으로 다시 게시합니다. 보드 db의 카드와 설정은 그대로 남습니다.
+
 삭제하려면 `~/.claude/skills/set-orchestration` 폴더를 지우면 됩니다.
 
 ## 라이선스
