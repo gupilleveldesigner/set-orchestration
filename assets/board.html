@@ -1,5 +1,5 @@
 <title>오케스트레이션 보드</title>
-<meta name="board-version" content="2026-12-07">
+<meta name="board-version" content="2026-12-08">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -954,7 +954,7 @@ function buildPrompt(c, short, mode) {
   L.push(mode === 'child'
     ? '- 끝나면 note에 결과와 산출물 경로를 적고 보고한다. 내가 직접 봐야 판단할 것(내보낼 문장 초안, 디자인 등)이 있으면 무엇을 볼지 함께 적는다. lane은 총괄 세션이 확인한 뒤 옮긴다.'
     : '- 끝나면 note에 결과와 산출물 경로를 적는다. 내가 직접 봐야 판단할 것(내보낼 문장 초안, 디자인 등)이 있으면 lane을 "verify"로, 없으면 "done"으로 옮긴다. 정할 것이 없는 카드를 verify에 두지 않는다.');
-  L.push('- 내 결정이나 답이 필요하면 채팅으로 묻지 않는다. lane을 "decide"로 옮기고 note에 답할 수 있는 질문 하나를 적는다. 보기가 있으면 options에 글 배열로 적는다. 사용자가 읽고 정할 본문은 review 필드에 적는다(로컬 파일 경로만 적지 않는다). 그 뒤 "보드에 물었다"고 보고하고 멈춘다. 답은 총괄 세션이 전해 준다. 여러 번 물어야 하는 일도 질문을 하나씩 이렇게 올린다.');
+  L.push('- 내 결정이나 답이 필요하면 채팅으로 묻지 않는다. lane을 "decide"로 옮기고 note에 답할 수 있는 질문 하나를 적는다. 보기가 있으면 options에 글 배열로 적는다. 사용자가 읽고 정할 본문은 review 필드에 적는다(로컬 파일 경로만 적지 않는다). 그 뒤 "보드에 물었다"고 보고하고 멈춘다. 답은 총괄 세션이 전해 준다. 여러 번 물어야 하는 일도 질문을 하나씩 이렇게 올린다. 카드 하나에 질문 하나만 둔다. 정할 것이 여럿이면 note·detail·review에 질문을 늘어놓지 말고, 첫 질문만 이 카드에 두고 나머지는 질문마다 새 decide 카드(id는 이 카드 id 뒤에 -q2, -q3, project·group·session은 이 카드와 같게)를 만든다. 앞 답에 따라 달라지는 질문은 그 답을 받은 뒤에 올린다.');
   L.push('- 보고, 질문, 보드에 쓰는 글은 모두 이 지시문과 같은 언어로 쓴다. 영어로 쓰지 않는다.');
   L.push('- 쓸 때는 update로 바뀐 필드만 쓰고, 다른 필드는 지우지 않는다.');
   const o = orch(), side = pj && pj.sidebarGroup;
