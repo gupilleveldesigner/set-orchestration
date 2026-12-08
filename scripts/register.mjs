@@ -2,6 +2,7 @@
 // 프로젝트 폴더를 보드 등록부(~/.claude/board-projects.json)에 등록하고 우편함 폴더를 만든다.
 // 사용: node register.mjs <프로젝트 폴더 절대경로> [--id <id>] [--name <이름>] [--board-url <보드 주소>]
 // 결과(JSON 한 줄): { id, name, folder, inbox, boardUrl, created }
+// 삭제: node register.mjs --remove <id>  — 등록부에서 그 항목만 뺀다. 결과: { id, folder, removed }
 // 몇 번 실행해도 결과가 같다. 이미 등록된 폴더는 기존 항목을 그대로 돌려준다.
 // 등록부가 깨져 있으면 덮어쓰지 않고 멈춘다(다른 프로젝트 항목을 잃지 않게).
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
@@ -16,9 +17,6 @@ const die = (msg) => { console.error(msg); process.exit(1); };
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
 const folderArg = args[0] && !args[0].startsWith('--') ? args[0] : null;
-if (!folderArg) die('사용: node register.mjs <프로젝트 폴더 절대경로> [--id <id>] [--name <이름>] [--board-url <보드 주소>]');
-const folder = resolve(folderArg);
-if (!existsSync(folder)) die('폴더가 없습니다: ' + folder);
 const norm = (p) => resolve(p).replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase();
 
 let reg = { schema: 1, boardUrl: '', projects: {} };
@@ -28,6 +26,27 @@ if (existsSync(REGISTRY)) {
   if (!reg || typeof reg !== 'object') die('등록부 형식이 올바르지 않습니다: ' + REGISTRY);
   if (!reg.projects || typeof reg.projects !== 'object') reg.projects = {};
 }
+const save = () => {
+  // 쓰는 도중에 런처 서버가 반쯤 쓴 파일을 읽지 않도록 임시 이름으로 쓴 뒤 바꾼다.
+  const tmp = REGISTRY + '.tmp';
+  writeFileSync(tmp, JSON.stringify(reg, null, 2) + '\n', 'utf8');
+  renameSync(tmp, REGISTRY);
+};
+
+// 프로젝트 삭제: 등록부 항목만 뺀다. 우편함 폴더와 프로젝트 폴더는 건드리지 않는다.
+if (args[0] === '--remove') {
+  const rid = args[1];
+  if (!rid || !Object.prototype.hasOwnProperty.call(reg.projects, rid)) die('등록부에 없는 프로젝트 id입니다: ' + (rid || '(없음)'));
+  const removedFolder = (reg.projects[rid] && reg.projects[rid].folder) || '';
+  delete reg.projects[rid];
+  save();
+  console.log(JSON.stringify({ id: rid, folder: removedFolder, removed: true }));
+  process.exit(0);
+}
+
+if (!folderArg) die('사용: node register.mjs <프로젝트 폴더 절대경로> [--id <id>] [--name <이름>] [--board-url <보드 주소>]');
+const folder = resolve(folderArg);
+if (!existsSync(folder)) die('폴더가 없습니다: ' + folder);
 
 let id = Object.keys(reg.projects).find((k) => reg.projects[k] && norm(reg.projects[k].folder || '') === norm(folder));
 let created = false;
@@ -46,12 +65,7 @@ const boardUrl = opt('--board-url');
 if (boardUrl !== undefined && !String(boardUrl).startsWith('https://claude.ai/')) die('보드 주소는 https://claude.ai/ 로 시작해야 합니다.');
 const urlChanged = boardUrl !== undefined && reg.boardUrl !== boardUrl;
 if (urlChanged) reg.boardUrl = boardUrl;
-if (created || urlChanged) {
-  // 쓰는 도중에 런처 서버가 반쯤 쓴 파일을 읽지 않도록 임시 이름으로 쓴 뒤 바꾼다.
-  const tmp = REGISTRY + '.tmp';
-  writeFileSync(tmp, JSON.stringify(reg, null, 2) + '\n', 'utf8');
-  renameSync(tmp, REGISTRY);
-}
+if (created || urlChanged) save();
 const inbox = join(INBOX, id);
 mkdirSync(join(inbox, 'new'), { recursive: true });
 mkdirSync(join(inbox, 'done'), { recursive: true });
