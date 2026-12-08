@@ -68,6 +68,8 @@ git clone https://github.com/gupilleveldesigner/set-orchestration.git "$HOME\.cl
 
 ## 업데이트·삭제
 
+세션에서 `/set-orchestration update`라고 하면 Claude가 새 판을 받고, 보드가 바뀌었으면 보드도 다시 게시합니다. 스킬 폴더에 직접 고친 파일이 있으면 받지 않고 알려 줍니다. 직접 받으려면 아래 명령을 씁니다.
+
 ```bash
 git -C ~/.claude/skills/set-orchestration pull
 ```
