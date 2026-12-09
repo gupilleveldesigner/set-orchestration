@@ -1,5 +1,5 @@
 <title>오케스트레이션 보드</title>
-<meta name="board-version" content="2026-12-08">
+<meta name="board-version" content="2026-12-09">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -260,6 +260,7 @@ button { cursor: pointer; }
         <span id="pauditat" class="hint"></span>
         <span id="porch"></span>
         <button class="btn ghost sm" id="popen" type="button" hidden title="이 프로젝트 폴더에 /set-orchestration이 채워진 새 세션을 엽니다">총괄 세션 열기</button>
+        <button class="btn ghost sm" id="pupdate" type="button" hidden title="이 프로젝트 폴더에 /set-orchestration update가 채워진 새 세션을 엽니다. 보내면 스킬을 새 판으로 받고, 보드가 바뀌었으면 보드도 다시 게시합니다">스킬 업데이트</button>
       </div>
       <h1 id="ptitle">오케스트레이션 보드</h1>
       <p class="goal" id="goal">목표를 불러오는 중입니다.</p>
@@ -1291,6 +1292,8 @@ function renderProj() {
   $('pset').hidden = !p || !canWrite;
   $('popen').hidden = !p || !hostOK;
   $('popen').disabled = opening.has('orch');
+  $('pupdate').hidden = !p || !hostOK;
+  $('pupdate').disabled = opening.has('update');
   const a = p && p.audit;
   $('paudit').hidden = !p || !canWrite;
   $('paudit').disabled = opening.has('audit');
@@ -1344,18 +1347,23 @@ async function openSession(c) {
     render();
   }
 }
-async function openOrchestrator() {
-  if (!mcp || !hostOK || !pid || opening.has('orch')) return;
-  opening.add('orch'); render();
+/* 프로젝트 폴더에 지시문이 채워진 새 세션을 연다: 총괄 세션 열기, 스킬 업데이트 */
+async function openWithPrompt(key, cardId, prompt, okMsg, failMsg) {
+  if (!mcp || !hostOK || !pid || opening.has(key)) return;
+  opening.add(key); render();
   try {
-    await mcp.callTool(HOST, 'open_in_claude_app', { cardId: 'orchestrator', prompt: '/set-orchestration', project: pid });
-    toast('Claude 앱에 새 세션을 열었습니다. 보내기를 누르면 그 세션이 이 프로젝트의 총괄 세션이 됩니다.');
+    await mcp.callTool(HOST, 'open_in_claude_app', { cardId, prompt, project: pid });
+    toast(okMsg);
   } catch (e) {
     if (e && e.code === 'server_not_connected') hostOK = false;
-    toast('총괄 세션을 열지 못했습니다. ' + ((e && e.message) || 'Claude 데스크톱 앱에서 보드를 열어 다시 눌러 주세요.'));
+    toast(failMsg + ' ' + ((e && e.message) || 'Claude 데스크톱 앱에서 보드를 열어 다시 눌러 주세요.'));
   }
-  opening.delete('orch'); render();
+  opening.delete(key); render();
 }
+const openOrchestrator = () => openWithPrompt('orch', 'orchestrator', '/set-orchestration',
+  'Claude 앱에 새 세션을 열었습니다. 보내기를 누르면 그 세션이 이 프로젝트의 총괄 세션이 됩니다.', '총괄 세션을 열지 못했습니다.');
+const openSkillUpdate = () => openWithPrompt('update', 'skill-update', '/set-orchestration update',
+  'Claude 앱에 새 세션을 열었습니다. 보내기를 누르면 스킬을 새 판으로 받습니다.', '업데이트 세션을 열지 못했습니다.');
 /* 프로젝트 설정: 맡기기 창(#hov)을 같이 쓴다. 적힌 필드만 update로 바꿔 다른 필드(orchestrator, folder 등)는 그대로 둔다 */
 const routingText = (r) => (Array.isArray(r) ? r.filter((x) => x && x.when).map((x) => [x.when, x.tier, x.effort].filter(Boolean).join(' | ')).join('\n') : '');
 function parseRouting(text) {
@@ -1434,6 +1442,7 @@ function boot() {
   $('psel').addEventListener('change', (e) => pickProject(e.target.value));
   $('pset').addEventListener('click', (e) => openSettings(e.currentTarget));
   $('popen').addEventListener('click', openOrchestrator);
+  $('pupdate').addEventListener('click', openSkillUpdate);
   $('paudit').addEventListener('click', auditAll);
   $('mine-all').addEventListener('click', () => { mineAll = !mineAll; renderMine(); });
   $('reload').addEventListener('click', () => location.reload());
