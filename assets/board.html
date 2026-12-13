@@ -1,5 +1,5 @@
 <title>오케스트레이션 보드</title>
-<meta name="board-version" content="2026-12-09b">
+<meta name="board-version" content="2026-12-13">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -189,7 +189,13 @@ button { cursor: pointer; }
 .ihd { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; }
 .ihd span { overflow-wrap: anywhere; min-width: 0; }
 .ibox .x { flex: none; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 3px 10px; font-size: 13px; }
-.ibox img { display: block; max-width: 100%; max-height: calc(100vh - 110px); width: auto; height: auto; margin: 0 auto; object-fit: contain; background: var(--bg); border-radius: 4px; }
+.ibox img { display: block; max-width: 100%; max-height: calc(100vh - 190px); width: auto; height: auto; margin: 0 auto; object-fit: contain; background: var(--bg); border-radius: 4px; }
+.inav { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.inav #idots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.inav #idots button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+.inav #idots button.on { border-color: var(--accent); outline: 2px solid var(--accent); }
+.inav #idots button.has { font-weight: 600; }
+#inote { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; }
 .pill.apply { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 .ov { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .45); background: color-mix(in srgb, var(--ink) 45%, transparent); display: flex; align-items: flex-start; justify-content: center;
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); overflow-y: auto; }
@@ -335,6 +341,8 @@ button { cursor: pointer; }
   <div class="ibox" role="dialog" aria-modal="true" aria-label="이미지 크게 보기">
     <div class="ihd"><span id="icap"></span><button class="x" type="button" id="ix">닫기</button></div>
     <img id="iimg" alt="">
+    <div class="inav" id="inav" hidden><button class="x" type="button" id="iprev">이전</button><span id="idots"></span><button class="x" type="button" id="inext">다음</button></div>
+    <textarea id="inote" rows="2" maxlength="1000" aria-label="이 그림에 대한 의견" placeholder="이 그림에 대한 의견(결정을 보낼 때 함께 갑니다)" hidden></textarea>
   </div>
 </div>
 
@@ -613,9 +621,11 @@ function renderDates() {
 function renderSessions() {
   const box = $('sess');
   box.replaceChildren();
-  if (!sessions.length) { box.hidden = true; return; }
+  /* 보관한 세션은 숨긴다. 지금 골라 둔 세션만 예외로 남겨 선택을 풀 수 있게 한다 */
+  const shown = sessions.filter((s) => s.state !== 'archived' || sessionFilter === s.name);
+  if (!shown.length) { box.hidden = true; return; }
   const order = { main: 0, running: 1, idle: 2, archived: 3 };
-  const list = sessions.slice().sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9) || (a.name || '').localeCompare(b.name || ''));
+  const list = shown.sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9) || (a.name || '').localeCompare(b.name || ''));
   const asOf = list.map((s) => s.asOf || '').sort().pop();
   box.append(el('span', { class: 'lab' }, '하위 세션' + (asOf ? ' (' + asOf + ' 기준)' : '')));
   for (const s of list) {
@@ -773,8 +783,25 @@ function imgSrc(x) {
 }
 function reviewImages(c) {
   const arr = Array.isArray(c.reviewImages) ? c.reviewImages : [];
-  return arr.slice(0, 20).map((x) => ({ src: imgSrc(x), caption: x && typeof x === 'object' && x.caption ? String(x.caption) : '' }));
+  return arr.slice(0, 20).map((x) => {
+    const src = imgSrc(x);
+    /* key: 그림별 의견(imageNotes)의 키. 보드 자산 id만 쓴다(data:image는 의견 칸 없음) */
+    return { src, key: ((src && /^\/_blob\/([0-9a-f]{32})$/.exec(src)) || [])[1] || '', caption: x && typeof x === 'object' && x.caption ? String(x.caption) : '' };
+  });
 }
+/* 결정 글 뒤에 그림별 의견(imageNotes: {자산 id: 글})을 붙인다. 의견이 없으면 결정 글 그대로 */
+function withImageNotes(text, imgs, notes) {
+  const lines = imgs.map((im, i) => {
+    const t = im.key && notes && typeof notes === 'object' ? String(notes[im.key] || '').trim().replace(/\s*\n\s*/g, ' / ') : '';
+    return t ? (i + 1) + '번째 그림' + (im.caption ? ' (' + im.caption + ')' : '') + ': ' + t : null;
+  }).filter(Boolean);
+  if (!lines.length) return text;
+  return (text ? text + '\n\n' : '') + '[그림별 의견]\n' + lines.join('\n');
+}
+/* 개발용 자기 검사 */
+console.assert(withImageNotes('A', [{ key: 'k1', caption: '' }], {}) === 'A');
+console.assert(withImageNotes('A', [{ key: 'k1', caption: '' }, { key: 'k2', caption: '표지' }], { k2: ' 줄1\n줄2 ' }) === 'A\n\n[그림별 의견]\n2번째 그림 (표지): 줄1 / 줄2');
+console.assert(withImageNotes('', [{ key: '', caption: '' }, { key: 'k1', caption: '' }], { k1: 'x', '': 'y' }) === '[그림별 의견]\n2번째 그림: x');
 function imgGrid(c) {
   const imgs = reviewImages(c);
   if (!imgs.length) return null;
@@ -784,7 +811,7 @@ function imgGrid(c) {
     const img = el('img', { src: im.src, alt: cap, loading: 'lazy', decoding: 'async' });
     img.addEventListener('error', () => { img.replaceWith(el('span', { class: 'cap' }, '이미지를 불러오지 못했습니다.')); });
     const b = el('button', { class: 'rimg', type: 'button', title: '크게 보기' }, img, im.caption ? el('span', { class: 'cap' }, im.caption) : null);
-    b.addEventListener('click', () => openImage(im.src, cap, b));
+    b.addEventListener('click', () => openImage(c.id, i, b));
     return b;
   }));
 }
@@ -801,17 +828,57 @@ function revBox(c, inDialog) {
     grid);
   return d;
 }
-/* 이미지 크게 보기 */
-let imgOpener = null;
-function openImage(src, cap, opener) {
+/* 이미지 크게 보기. 카드의 그림을 넘겨 보며 그림마다 의견(imageNotes)을 적는다 */
+let imgOpener = null, imgCard = null, imgIdx = 0;
+function openImage(id, i, opener) {
   imgOpener = opener || document.activeElement;
-  $('iimg').src = src; $('iimg').alt = cap; $('icap').textContent = cap;
+  imgCard = id;
+  showImage(i);
   $('iov').hidden = false;
   document.body.style.overflow = 'hidden';
   $('ix').focus({ preventScroll: true });
 }
+function showImage(i) {
+  const c = byId(imgCard), imgs = c ? reviewImages(c) : [];
+  if (!imgs[i]) return;
+  imgIdx = i;
+  const im = imgs[i], cap = im.caption || '이미지 ' + (i + 1), notes = c.imageNotes && typeof c.imageNotes === 'object' ? c.imageNotes : {};
+  if (im.src) $('iimg').src = im.src; else $('iimg').removeAttribute('src');
+  $('iimg').alt = cap;
+  $('icap').textContent = (imgs.length > 1 ? (i + 1) + '/' + imgs.length + ' ' : '') + cap + (im.src ? '' : ': 표시할 수 없는 주소입니다');
+  $('inav').hidden = imgs.length < 2;
+  fill($('idots'), ...imgs.map((x, k) => {
+    const has = !!(x.key && String(notes[x.key] || '').trim());
+    return el('button', { type: 'button', class: (k === i ? 'on' : '') + (has ? ' has' : ''), 'aria-current': k === i ? 'true' : null,
+      'aria-label': (k + 1) + '번째 그림' + (has ? ', 의견 있음' : ''), onclick: () => goImage(k) }, (k + 1) + (has ? '•' : ''));
+  }));
+  const t = $('inote');
+  t.hidden = !im.key;
+  t.value = im.key ? String(notes[im.key] || '') : '';
+  t.disabled = !db || !canWrite;
+}
+function goImage(k) {
+  const c = byId(imgCard);
+  if (!c || k < 0 || k >= reviewImages(c).length) return;
+  saveImgNote();
+  showImage(k);
+}
+/* 입력할 때마다 쓰지 않고 칸을 벗어날 때·넘길 때·닫을 때 저장한다 */
+async function saveImgNote() {
+  const c = byId(imgCard), im = c && reviewImages(c)[imgIdx], t = $('inote');
+  if (!db || !canWrite || !im || !im.key) return;
+  const old = c.imageNotes && typeof c.imageNotes === 'object' ? c.imageNotes : {};
+  const text = t.value.trim();
+  if (text === String(old[im.key] || '').trim()) return;
+  const notes = { ...old, [im.key]: text };
+  c.imageNotes = notes; /* 저장을 기다리는 사이에 넘기거나 결정을 보내도 바로 쓰이게 */
+  try { await db.collection('cards').doc(c.id).update({ imageNotes: notes }); }
+  catch (e) { setStatus('그림 의견을 저장하지 못했습니다. 잠시 뒤 다시 적어 주세요.'); }
+}
 function closeImage() {
   if ($('iov').hidden) return;
+  saveImgNote();
+  imgCard = null;
   $('iov').hidden = true;
   $('iimg').removeAttribute('src');
   if (!detailId && $('hov').hidden) document.body.style.overflow = '';
@@ -1184,7 +1251,9 @@ async function moveCard(id, lane) {
 }
 async function decideCard(id) {
   if (!db || busy.has(id)) return;
-  const text = (drafts[id] || '').trim();
+  const c0 = byId(id);
+  /* 그림별 의견은 결정 글에 합쳐 저장·전달한다. 결정 글이 비어도 의견이 있으면 보낸다 */
+  const text = withImageNotes((drafts[id] || '').trim(), c0 ? reviewImages(c0) : [], c0 && c0.imageNotes);
   if (!text) {
     setStatus('결정 내용을 먼저 적어 주세요.');
     const t = detailId === id ? document.getElementById('mdec-' + id) : null;
@@ -1192,7 +1261,6 @@ async function decideCard(id) {
     return;
   }
   /* 우편함이 없으면 붙여 넣을 요청을 클릭 처리 안에서 먼저 복사해 둔다(저장을 기다린 뒤에는 복사가 막힐 수 있다) */
-  const c0 = byId(id);
   const pre = (!mcp || !inboxOK) && c0 ? copyText(decisionRequest({ ...c0, decidedAt: today() }, text)) : null;
   busy.add(id);
   render();
@@ -1452,7 +1520,11 @@ function boot() {
   $('hov').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeHandoff(); });
   $('iov').addEventListener('click', (e) => { if (e.target === e.currentTarget || e.target.id === 'iimg') closeImage(); });
   $('ix').addEventListener('click', closeImage);
+  $('iprev').addEventListener('click', () => goImage(imgIdx - 1));
+  $('inext').addEventListener('click', () => goImage(imgIdx + 1));
+  $('inote').addEventListener('blur', saveImgNote);
   document.addEventListener('keydown', (e) => {
+    if (!$('iov').hidden && e.target.id !== 'inote' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { goImage(imgIdx + (e.key === 'ArrowLeft' ? -1 : 1)); return; }
     if (e.key !== 'Escape') return;
     if (!$('iov').hidden) closeImage(); else if (!$('hov').hidden) closeHandoff(); else if (detailId) closeDetail();
   });
