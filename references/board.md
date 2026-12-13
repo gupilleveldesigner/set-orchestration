@@ -124,6 +124,7 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
 | `decision`, `decidedAt`, `decisionQueuedAt` | 사용자 결정, 결정일, 우편함에 넣은 시각 |
 | `review`, `reviewAt` | 결정 전에 읽을 본문과 쓴 날짜 |
 | `reviewImages` | `{asset: "<32자 자산 id>", caption}` 배열, 최대 20개 |
+| `imageNotes` | `{<자산 id>: "글"}`. 사용자가 큰 그림 보기에서 그림마다 적은 의견. 결정을 보낼 때 보드가 결정 글 끝 `[그림별 의견]` 아래에 합친다 |
 | `verify_result` | 검증 이력 |
 | `options` | `decide` 카드의 보기 글 배열(최대 6개). 보드가 버튼으로 보여 주고, 누르면 그 글이 결정이 된다 |
 | `history` | 지난 선택지·해시·경로 같은 경과. 보드가 상세 창에서 접어 둔다 |
@@ -221,8 +222,8 @@ macOS와 Linux에서는 서버의 링크 열기(`open`, `xdg-open`)를 시험하
   - `review`: 상태, 분량, 남은 질문, 주의를 4~5줄로. 긴 경과는 파일로 넘기고 경로를 `sources`에 둔다. 로컬 파일 경로만 적지 말고 볼 수 있는 요약을 넣는다.
   - `note`를 바꿀 때 기존 `note`의 산출물 경로와 경과는 `history`로 옮겨 잃지 않는다. `note`와 `detail`에는 지금 확인할 것만 남긴다.
   - `verify` 카드의 `detail`은 확인할 것 2~3줄과 최종 결과만 둔다. 지난 선택지, 해시, 회차 경과는 `history`로 옮기고, 길면 파일로 넘겨 경로를 `sources`에 둔다. `reviewImages`는 최종 판만 남긴다. 확인 대기 카드가 여러 장 쌓였을 때 카드마다 경과가 길면 사용자가 무엇을 확인할지 찾지 못한다.
-- **다시 묻는 `decide` 카드**: `detail`부터 새 질문 내용으로 바꾼다. 보드는 `detail`을 맨 위에 띄운다. `decision`, `decidedAt`, `decisionQueuedAt`은 `__delete__`로 지운다. `decidedAt`이 남으면 보드가 `detail`을 지난 기록으로 접는다.
-- **검토 이미지**: `upload_asset`으로 보드에 올린다(옛 도구: 보드를 한 번 `read`한 뒤 `{url: <boardUrl>, file_path: <이미지 절대경로>, asset: true}`). 결과의 32자 자산 id(또는 url의 `/_blob/<id>`)를 `reviewImages`에 넣는다. 배열은 통째로 바뀌므로 기존 항목을 읽어 합쳐서 쓴다. 한도는 SVG 2 MiB, 그 밖의 이미지 20 MiB다.
+- **다시 묻는 `decide` 카드**: `detail`부터 새 질문 내용으로 바꾼다. 보드는 `detail`을 맨 위에 띄운다. `decision`, `decidedAt`, `decisionQueuedAt`, `imageNotes`는 `__delete__`로 지운다. `decidedAt`이 남으면 보드가 `detail`을 지난 기록으로 접는다.
+- **검토 이미지**: `upload_asset`으로 보드에 올린다(옛 도구: 보드를 한 번 `read`한 뒤 `{url: <boardUrl>, file_path: <이미지 절대경로>, asset: true}`). 결과의 32자 자산 id(또는 url의 `/_blob/<id>`)를 `reviewImages`에 넣는다. 배열은 통째로 바뀌므로 기존 항목을 읽어 합쳐서 쓴다. 한도는 SVG 2 MiB, 그 밖의 이미지 20 MiB다. 사용자는 큰 그림 보기에서 그림을 넘기며 그림마다 의견을 적을 수 있고, 그 의견은 `imageNotes`에 자산 id별로 남아 결정 글에 함께 온다. 그림을 바꿀 때 지난 의견을 이어 쓰려면 같은 자산 id를 둔다.
 
 ## 원격 반영 (푸시·배포)
 
