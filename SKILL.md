@@ -175,7 +175,7 @@ description: 현재 세션을 오케스트레이션 세션으로 전환한다. �
 
 `/set-orchestration update`나 "오케스트레이션 스킬 업데이트"로 부르면 이 스킬 폴더(이 `SKILL.md`가 있는 폴더, 아래 `<skill>`)를 저장소의 새 판으로 받는다. 모드는 켜지 않는다. 이미 켜진 총괄 세션에서 불러도 모드는 그대로 둔다.
 
-1. **받을 수 있는지 본다**: `git -C "<skill>" rev-parse --is-inside-work-tree`가 `true`가 아니면 받지 않는다. README의 설치 방법으로 다시 받으라고 알리고 끝낸다. 폴더를 지우거나 덮어쓰지 않는다(스킬을 직접 고치는 사람의 폴더일 수 있다).
+1. **받을 수 있는지 본다**: `git -C "<skill>" rev-parse --is-inside-work-tree`가 `true`가 아니면 받지 않는다. `npx skills`로 설치한 폴더라면 `npx skills update set-orchestration`을 실행하라고 알리고, 아니면 README의 설치 방법으로 다시 받으라고 알리고 끝낸다. 폴더를 지우거나 덮어쓰지 않는다(스킬을 직접 고치는 사람의 폴더일 수 있다).
 2. **고친 내용이 있으면 멈춘다**: `git -C "<skill>" status --porcelain`에 나오는 파일이 있으면 받지 않는다. 그 파일 목록을 알리고, 고친 내용을 어떻게 할지 사용자가 정하게 한다. `stash`, `reset`, `checkout`으로 지우지 않는다.
 3. **받는다**: 지금 커밋을 적어 두고(`git -C "<skill>" rev-parse HEAD`) `git -C "<skill>" pull --ff-only`를 실행한다. 실패하면 오류를 그대로 알리고 끝낸다. 커밋이 그대로면 "이미 최신입니다"라고 알리고 끝낸다.
 4. **바뀐 파일에 따라 한다**: `git -C "<skill>" diff --name-only <이전 커밋> HEAD`로 본다.
