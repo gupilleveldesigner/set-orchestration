@@ -1,5 +1,5 @@
 <title>오케스트레이션 보드</title>
-<meta name="board-version" content="2026-12-13">
+<meta name="board-version" content="2026-12-14">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -1025,6 +1025,8 @@ function buildPrompt(c, short, mode) {
   L.push('- 내 결정이나 답이 필요하면 채팅으로 묻지 않는다. lane을 "decide"로 옮기고 note에 답할 수 있는 질문 하나를 적는다. 보기가 있으면 options에 글 배열로 적는다. 사용자가 읽고 정할 본문은 review 필드에 적는다(로컬 파일 경로만 적지 않는다). 그 뒤 "보드에 물었다"고 보고하고 멈춘다. 답은 총괄 세션이 전해 준다. 여러 번 물어야 하는 일도 질문을 하나씩 이렇게 올린다. 카드 하나에 질문 하나만 둔다. 정할 것이 여럿이면 note·detail·review에 질문을 늘어놓지 말고, 첫 질문만 이 카드에 두고 나머지는 질문마다 새 decide 카드(id는 이 카드 id 뒤에 -q2, -q3, project·group·session은 이 카드와 같게)를 만든다. 앞 답에 따라 달라지는 질문은 그 답을 받은 뒤에 올린다.');
   L.push('- 보고, 질문, 보드에 쓰는 글은 모두 이 지시문과 같은 언어로 쓴다. 영어로 쓰지 않는다.');
   L.push('- 쓸 때는 update로 바뀐 필드만 쓰고, 다른 필드는 지우지 않는다.');
+  /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
+  L.push('- 인계 파일 ~/.claude/board-worklog/' + pid + '/' + c.id + '.yaml: 이미 있으면 작업 전에 먼저 읽는다. 고칠 대상의 구조는 그때 다시 읽는다. 일을 끝낼 때마다 이 파일을 덮어쓴다(폴더가 없으면 만든다). 칸은 files(대상 파일), structure(고칠 때 알아야 할 구조), decided(확정된 결정), todo(남은 일), caution(주의)이다. 이 카드의 후속은 이 파일만 읽은 새 세션이 받는다.');
   const o = orch(), side = pj && pj.sidebarGroup;
   if (mode === 'child') {
     L.push('');
