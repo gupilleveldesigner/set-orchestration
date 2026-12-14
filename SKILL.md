@@ -1,6 +1,13 @@
 ---
 name: set-orchestration
 description: 현재 세션을 오케스트레이션 세션으로 전환한다. 이후 모든 작업을 하위 세션에 위임하고, 이 세션은 업무 분배·상태 확인·산출물 검증·보고만 맡으며, 작업별로 모델 등급과 effort를 골라 맡기고, 현재 프로젝트를 오케스트레이션 보드에 등록해 보드의 카드 요청을 받아 처리한다. 명시적 호출 전용 — "/set-orchestration"으로 호출되었거나 사용자가 "오케스트레이션 모드", "이 세션은 오케스트레이션 세션이다", "set-orchestration"처럼 이 운영 모드를 직접 지목한 경우, 또는 다른 스킬의 지시문이 이 스킬 이름을 직접 지목한 경우에만 사용한다. "오케스트레이션 종료", "총괄 세션 닫아 줘"처럼 이 모드를 끝내라는 요청에도 사용한다("/set-orchestration end"), 이 스킬을 업데이트하라는 요청에도 사용한다("/set-orchestration update"), 보드에서 프로젝트를 지우라는 요청에도 사용한다("/set-orchestration delete"). "나눠서 해줘", "병렬로 돌려줘", "서브에이전트 써줘", "세션 하나 더 띄워줘" 같은 일반적인 분할·위임 요청만으로는 트리거하지 않는다.
+hooks:
+  PreToolUse:
+    - matcher: "mcp__ccd_session__start_session"
+      hooks:
+        - type: command
+          command: |-
+            node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let i={};try{i=JSON.parse(s).tool_input||{}}catch(e){}if(i.initiation==='offer'){console.error('오케스트레이션 세션에서는 offer로 묻지 않는다. 사용자가 시킨 일이면 initiation user_asked로 다시 부른다. 총괄 세션이 스스로 떠올린 일만 own_initiative로 제안한다.');process.exit(2)}})"
 ---
 
 # Set Orchestration
@@ -70,7 +77,7 @@ description: 현재 세션을 오케스트레이션 세션으로 전환한다. �
 ## 운영 요령
 
 ### 새 작업 위임
-- 새 작업은 `mcp__ccd_session__start_session`으로 띄운다. 사용자가 직접 지시한 턴이면 `initiation: "user_asked"`. 다른 세션의 보고나 자동 이벤트(우편함 포함)로 시작된 턴에서는 앱이 세션 시작을 거절한다. 보드에서 온 요청은 사용자가 이미 동의한 일이므로 `references/board.md`의 "우편함 처리" 4번대로 서브에이전트로 바로 실행한다. 총괄 세션이 스스로 떠올린 일만 `own_initiative` 카드로 제안한다.
+- 새 작업은 `mcp__ccd_session__start_session`으로 띄운다. 사용자가 직접 지시한 턴이면 `initiation: "user_asked"`. **`offer`("새 세션 / 여기서 하기" 카드)는 쓰지 않는다.** 이 모드를 켠 것이 "일은 하위 세션에 맡겨라"는 지시이므로, 이 세션에서 사용자가 시키는 일은 무엇이든 세션을 띄우라는 지시로 본다. `update_plan`의 `scope`도 `new_task`로 두지 않고 `continuation`으로 둔다. 앞부분의 훅이 `offer` 호출을 막는다. 다른 세션의 보고나 자동 이벤트(우편함 포함)로 시작된 턴에서는 앱이 세션 시작을 거절한다. 보드에서 온 요청은 사용자가 이미 동의한 일이므로 `references/board.md`의 "우편함 처리" 4번대로 서브에이전트로 바로 실행한다. 총괄 세션이 스스로 떠올린 일만 `own_initiative` 카드로 제안한다.
 - 하위 세션마다 짧은 `name`을 준다(예: `essay-verify`, `deck-qa`). 상태 표와 후속 메시지에서 그 이름으로 구분한다.
 - 브리프에는 **대상 파일 경로·완료 기준·고정 제약**(건드리면 안 되는 파일, 금지 도구, 범위)을 적는다. 이 세션에서 알게 된 사실은 "앞의 결과대로"가 아니라 브리프 안에 직접 풀어 쓴다.
 - 브리프에 "이 세션은 하위 세션이다. set-orchestration을 켜지 않는다."를 넣는다. 보드가 만든 지시문에는 이미 들어 있다.
