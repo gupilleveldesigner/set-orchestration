@@ -60,7 +60,7 @@ if (!id) {
   if (!reg.schema) reg.schema = 1;
   created = true;
 }
-// 보드를 처음 게시한 뒤 그 주소를 등록부에 적는다(references/board.md의 "처음 설치").
+// 보드를 처음 게시한 뒤 그 주소를 등록부에 적는다(references/board-setup.md의 "처음 설치").
 const boardUrl = opt('--board-url');
 if (boardUrl !== undefined && !String(boardUrl).startsWith('https://claude.ai/')) die('보드 주소는 https://claude.ai/ 로 시작해야 합니다.');
 const urlChanged = boardUrl !== undefined && reg.boardUrl !== boardUrl;
