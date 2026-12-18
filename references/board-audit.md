@@ -1,24 +1,24 @@
-# 보드 카드 전체 점검
+# Full board card audit
 
-우편함 요청의 첫 줄이 `보드 카드 전체를 점검해 줘.`일 때만 읽는다. 카드 규칙("끝난 카드" 등)은 `board.md`의 "카드 쓰기 규칙"에 있다.
+Read this only when the first line of an inbox request is `Audit all board cards.`. The card rules ("Finished cards" and so on) are in "Card writing rules" in `board.md`.
 
-## 절차
+## Procedure
 
-사용자가 보드의 "카드 전체 점검"을 누르면 온다. 보드에 적힌 것과 실제 상태를 맞추는 일이고, 총괄 세션이 직접 한다. 세션을 새로 시작하거나 새 일을 이어 맡기지 않는다. 일이 필요한 카드는 `decide`로 옮겨 묻는다.
+This comes when the user presses "Audit all cards" on the board. The job is to make what the board says match the actual state, and the main session does it directly. Do not start a new session or hand off new work. Move cards that need work to `decide` and ask.
 
-1. `cards`에서 이 프로젝트의 `done`이 아닌 카드를 한 번에 `query`하고, `list_sessions {"linked": true}`를 한 번 본다.
-2. 카드마다 아래를 보고, 어긋난 것만 `update`한다. `note`에는 "점검 <날짜>: <무엇을 고쳤나>" 한 줄을 앞에 붙인다.
+1. `query` all cards of this project that are not `done` from `cards` in one go, and look at `list_sessions {"linked": true}` once.
+2. For each card, look at the following, and `update` only the ones that are off. Put one line at the start of `note`: "Audit <date>: <what was fixed>".
 
-   | 보이는 것 | 고치는 방법 |
+   | What you see | How to fix |
    |---|---|
-   | `doing`인데 `session`이 없고 우편함 `new/`에 그 카드 요청도 없다 | `todo`로 되돌린다 |
-   | `doing`인데 `session`의 세션이 끝났거나 보관됐거나 없다(`route.via`가 `agent`면 그 서브에이전트가 끝났거나 없다) | 산출물이 있으면 확인해 `board.md`의 "끝난 카드" 규칙대로 옮기고 경로를 적는다. 없으면 `decide`로 옮겨 다시 맡길지 묻는다 |
-   | `verify`인데 `note`·`sources`의 산출물 파일이 없다 | `decide`로 옮겨 알린다 |
-   | `verify`인데 `note`가 "확인할 것:"으로 시작하지 않는다 | 사용자가 볼 것이 있으면 `note`를 그 형식으로 고친다. 없으면(검증 통과, 결정 반영, "정할 것 없음") `done`으로 옮긴다 |
-   | `decidedAt`이 있고 `decisionQueuedAt`이 비었다 | 결정 원문을 담당 세션에 전하고 `decisionQueuedAt`을 적는다. 사용자의 결정을 전하는 것은 새 일이 아니다 |
-   | `route.wait`인데 `decide`가 아니다 | `wait`를 뺀 `route`로 다시 적고, 아직 물을 일이면 `decide`로 옮긴다 |
-   | `after`가 없는 카드를 가리킨다 | 그 id를 `after`에서 뺀다 |
-   | `group`이나 `owner`가 프로젝트 문서의 `groups`·`owners`에 없다 | 목록 안의 맞는 값으로 고친다. 맞는 값을 모르면 `note` 앞에 "분류 불명"이라 적고 `decide`로 옮겨 묻는다 |
+   | `doing`, but there is no `session` and no request for that card in inbox `new/` | Return it to `todo` |
+   | `doing`, but the session in `session` has ended, been archived, or does not exist (if `route.via` is `agent`, that subagent has ended or does not exist) | If there is an output, check it, move the card by the "Finished cards" rule in `board.md`, and write the path. If there is none, move it to `decide` and ask whether to hand it off again |
+   | `verify`, but the output file in `note` or `sources` does not exist | Move it to `decide` and report it |
+   | `verify`, but `note` does not start with "To check:" | If there is something for the user to look at, fix `note` into that format. If not (verification passed, decision applied, "nothing to decide"), move it to `done` |
+   | `decidedAt` is set and `decisionQueuedAt` is empty | Pass the verbatim decision to the owning session and write `decisionQueuedAt`. Passing on the user's decision is not new work |
+   | `route.wait` but not in `decide` | Rewrite `route` without `wait`, and if there is still something to ask, move it to `decide` |
+   | `after` points to a card that does not exist | Remove that id from `after` |
+   | `group` or `owner` is not in `groups` / `owners` of the project document | Fix it to the right value in the list. If you do not know the right value, put "unclassified" at the start of `note` and move it to `decide` to ask |
 
-3. `sessions` 문서도 `list_sessions` 결과와 맞춘다(`state`, 보관된 것은 `archived`).
-4. 결과를 `projects/<id>`에 `audit: {at: "<ISO 시각>", text: "카드 N장 · 고침 n · 결정 필요 m"}`로 `update`한다. 보드가 "마지막 점검"으로 보여 준다. 채팅에는 고친 카드만 표로 알린다.
+3. Match the `sessions` documents to the `list_sessions` result too (`state`; archived ones are `archived`).
+4. `update` the result into `projects/<id>` as `audit: {at: "<ISO time>", text: "N cards · fixed n · decision needed m"}`. The board shows it as "Last audit". In chat, report only the cards you fixed, in a table.

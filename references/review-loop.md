@@ -1,31 +1,31 @@
-# 반복 검수 루프
+# Review loop
 
-사용자가 "전부 통과할 때까지 돌려"처럼 제작과 검수를 번갈아 돌리라고 맡겼을 때 쓴다. 루프를 시작하기 전에 아래 항목으로 기록 파일을 만들고, 회차마다 한 줄씩 더한다.
+Use this when the user hands off work to alternate production and review, as in "run it until everything passes". Before starting the loop, create a log file with the items below, and add one line per round.
 
-기록 파일은 프로젝트 폴더에 둔다(예: `<프로젝트 산출물 폴더>/loops/YYYY-MM-DD-<이름>.md`). 세션 임시 폴더(스크래치패드)에 두면 재부팅이나 정리 때 사라지고, 다른 세션이 찾지 못한다.
+Keep the log file in the project folder (for example `<project output folder>/loops/YYYY-MM-DD-<name>.md`). If it is in a session temp folder (scratchpad), it disappears on reboot or cleanup, and other sessions cannot find it.
 
-## 시작할 때 적는 것
+## What to write at the start
 
-- 사용자 지시 원문(그대로)
-- 제작 세션과 검수 세션: 이름, `local_…` id, 모델. 둘은 다른 세션이어야 한다.
-- 종료 조건: 무엇이 전부 PASS여야 끝나는가. FAIL 0이면서 WARN 0이다. WARN은 통과가 아니다.
-- 판정의 뜻: FAIL은 내기 전에 반드시 고쳐야 하는 것, WARN은 고치면 분명히 나아지는 것, PASS는 고칠 곳이 없거나 메모 수준인 것이다. 사용자만 정할 수 있는 것은 셋 어디에도 넣지 않고 카드로 뺀다. 검수에 쓰는 스킬이 자기 등급(Blocking/Major/Minor 등)을 정해 두었으면 그 등급과 통과 기준을 따르고, 이 정의는 등급이 없는 검수에 쓴다.
-- 최대 회차와 예산 시간(끝나는 시각)
-- 정체 기준: 2회 연속 FAIL 수가 줄지 않으면 멈춘다. 같은 방식으로 더 돌리지 않고, 계획·검사·모델 가운데 무엇을 바꿀지 `decide` 카드로 묻는다. 제작 세션의 "다 고쳤다"는 종료 조건이 아니다.
-- 루프에서 하지 않는 일: 푸시·배포·제출. 사용자 승인이 필요하다(`remote.md`의 "원격 반영").
+- The user's instruction, verbatim
+- The production session and the review session: name, `local_...` id, model. They must be different sessions.
+- End condition: what must be all PASS to finish. It is FAIL 0 and WARN 0. WARN is not a pass.
+- Meaning of the verdicts: FAIL is what must be fixed before delivery, WARN is what would clearly improve if fixed, PASS is where there is nothing to fix or only note-level items. Anything only the user can decide goes into none of the three; move it out to a card. If the skill used for review defines its own grades (Blocking/Major/Minor, etc.), follow those grades and their pass criteria; use these definitions for reviews that have no grades.
+- Maximum rounds and time budget (end time)
+- Stall criterion: if the FAIL count does not drop for 2 rounds in a row, stop. Do not keep running the same way; ask with a `decide` card which of the plan, the checks, or the model to change. The production session's "all fixed" is not an end condition.
+- What the loop does not do: push, deploy, submit. These need user approval ("Remote sync" in `remote.md`).
 
-## 돌리는 방법
+## How to run it
 
-1. 검수 결과의 FAIL·WARN을 오류 메시지와 위치(파일·줄·쪽) 그대로 제작 세션에 전한다. 요약해서 바꿔 쓰지 않는다. 제작 세션은 고치기 전에 직전 판을 백업하고, 완료 기준과 검사 파일은 고치지 않는다.
-2. 고친 뒤 검수 세션에 재검수를 맡긴다. 고친 곳만이 아니라 모든 항목을 다시 검사한다. 검수 세션에는 완료 기준, 바뀐 파일 또는 diff, 검사 로그만 준다(SKILL.md "보고는 증거가 아니다"). 검수 리포트는 회차마다 새 파일로 받는다(`…-R1.md`, `…-R2.md`).
-3. 사용자만 정할 수 있는 항목(취향, 문구 선택, 사실 확인)은 루프에서 빼고 `decide` 카드로 올린다. 그 항목 때문에 루프를 멈추지 않는다.
-4. 검수 세션이 파일을 읽는 동안에는 제작 세션이 같은 파일을 고치지 않게 순서를 둔다.
-5. 종료 조건을 채우거나 최대 회차·예산 시간·정체 기준에 닿으면 멈추고 보고한다. 닿아서 멈췄으면 남은 FAIL·WARN을 그대로 적는다.
+1. Pass the review's FAIL and WARN to the production session as they are, with the error message and location (file, line, page). Do not summarize or reword. Before fixing, the production session backs up the previous version, and does not edit the completion criteria or the check files.
+2. After the fix, hand the re-review to the review session. It re-checks every item, not only the fixed spots. Give the review session only the completion criteria, the changed files or diff, and the check logs (SKILL.md "A report is not evidence"). Receive the review report as a new file each round (`...-R1.md`, `...-R2.md`).
+3. Take items only the user can decide (taste, wording choice, fact checks) out of the loop and raise them as `decide` cards. Do not stop the loop because of those items.
+4. Set the order so that the production session does not edit a file while the review session is reading it.
+5. Stop and report when the end condition is met or the maximum rounds, time budget, or stall criterion is reached. If stopped by reaching one, list the remaining FAIL and WARN as they are.
 
-## 회차 기록 형식
+## Round log format
 
 ```text
-- R<n> <시각> <누구에게 무엇을 지시했나> → <결과: FAIL n · WARN n, 고친 곳> → <다음 행동>
+- R<n> <time> <who was told what> → <result: FAIL n · WARN n, what was fixed> → <next action>
 ```
 
-루프가 끝나면 마지막 줄에 종료 사유(전부 PASS / 최대 회차 / 예산 시간 / 정체)와 남은 사용자 결정 카드 id를 적는다.
+When the loop ends, write on the last line the end reason (all PASS / max rounds / time budget / stall) and the ids of the remaining user decision cards.

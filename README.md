@@ -62,7 +62,7 @@ Naming the mode directly ("orchestration mode") also turns it on. Generic reques
 | `/set-orchestration end` | Turns the mode off, stops the inbox wait, offers to archive finished sub-sessions |
 | `/set-orchestration delete [project id]` | Removes a project's cards and records from the board (asks once; project files are untouched) |
 
-The skill's instructions and its replies are in Korean. Claude follows them fine in any language, and you can talk to it in English.
+The skill's instructions are in English. The board can be shown in English, Korean, Simplified Chinese or Japanese, and sub-sessions write card text in the language picked on the board. To add a language, see "Adding a display language" in `references/board-setup.md`.
 
 ## Orchestration board
 

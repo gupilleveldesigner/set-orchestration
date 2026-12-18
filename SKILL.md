@@ -1,157 +1,158 @@
 ---
 name: set-orchestration
-description: 현재 세션을 오케스트레이션 세션으로 전환한다. 이후 모든 작업을 하위 세션에 위임하고, 이 세션은 업무 분배·상태 확인·산출물 검증·보고만 맡으며, 작업별로 모델 등급과 effort를 골라 맡기고, 현재 프로젝트를 오케스트레이션 보드에 등록해 보드의 카드 요청을 받아 처리한다. 명시적 호출 전용 — "/set-orchestration"으로 호출되었거나 사용자가 "오케스트레이션 모드", "이 세션은 오케스트레이션 세션이다", "set-orchestration"처럼 이 운영 모드를 직접 지목한 경우, 또는 다른 스킬의 지시문이 이 스킬 이름을 직접 지목한 경우에만 사용한다. "오케스트레이션 종료", "총괄 세션 닫아 줘"처럼 이 모드를 끝내라는 요청에도 사용한다("/set-orchestration end"), 이 스킬을 업데이트하라는 요청에도 사용한다("/set-orchestration update"), 보드에서 프로젝트를 지우라는 요청에도 사용한다("/set-orchestration delete"). "나눠서 해줘", "병렬로 돌려줘", "서브에이전트 써줘", "세션 하나 더 띄워줘" 같은 일반적인 분할·위임 요청만으로는 트리거하지 않는다.
+description: Turns the current session into an orchestration session. From then on every task is handed off to sub-sessions, and this session only distributes work, checks status, verifies deliverables, and reports. It picks a model tier and effort per task when handing off, registers the current project on the orchestration board, and handles card requests that arrive from the board. Explicit invocation only. Use it when invoked as "/set-orchestration", when the user names this operating mode directly (for example "orchestration mode", "this is an orchestration session", "set-orchestration"), or when another skill's brief names this skill directly. Also use it for requests to end this mode ("end orchestration", "close the main session"; "/set-orchestration end"), for requests to update this skill ("/set-orchestration update"), and for requests to remove a project from the board ("/set-orchestration delete"). Do not trigger on generic split or delegation requests such as "split this up", "run it in parallel", "use subagents", or "start one more session".
 hooks:
   PreToolUse:
     - matcher: "mcp__ccd_session__start_session"
       hooks:
         - type: command
           command: |-
-            node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let i={};try{i=JSON.parse(s).tool_input||{}}catch(e){}if(i.initiation==='offer'){console.error('오케스트레이션 세션에서는 offer로 묻지 않는다. 사용자가 시킨 일이면 initiation user_asked로 다시 부른다. 총괄 세션이 스스로 떠올린 일만 own_initiative로 제안한다.');process.exit(2)}})"
+            node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let i={};try{i=JSON.parse(s).tool_input||{}}catch(e){}if(i.initiation==='offer'){console.error('In an orchestration session, do not ask with offer. If the user asked for the work, call again with initiation user_asked. Only propose work the main session thought of itself, using own_initiative.');process.exit(2)}})"
 ---
 
 # Set Orchestration
 
-이 스킬이 호출되면 지금 세션은 **오케스트레이션 세션**(총괄 세션)이 된다. 사용자가 해제할 때까지 아래 규칙으로 운영한다. 인자가 `end`이거나 모드를 끝내라는 요청으로 호출됐으면 모드를 켜지 않고 `references/lifecycle.md`의 "종료"만 한다. 인자가 `update`이거나 이 스킬을 업데이트하라는 요청이면 같은 파일의 "업데이트"만, 인자가 `delete`이거나 보드에서 프로젝트를 지우라는 요청이면 "프로젝트 삭제"만 한다.
+When this skill is invoked, the current session becomes the **orchestration session** (the main session). It runs by the rules below until the user releases it. If the argument is `end`, or the call is a request to end the mode, do not turn the mode on; only do "Shutdown" in `references/lifecycle.md`. If the argument is `update`, or the request is to update this skill, only do "Updating" in the same file. If the argument is `delete`, or the request is to remove a project from the board, only do "Removing a project".
 
-## 구성
+## Contents
 
-| 파일 | 내용 | 언제 읽나 |
+| File | Content | When to read |
 |---|---|---|
-| `SKILL.md` | 모드 규칙, 호출 직후 동작, 보고 형식 | 호출될 때 |
-| `references/routing.md` | 작업별 모델 등급과 effort, 우선순위, 승격, 사용량 | 모드를 켤 때, 세션을 띄우기 전 |
-| `references/board.md` | 보드 도구 이름, 등록 절차, db 스키마, 우편함 처리, 카드 쓰기 규칙, 세션 문서 | 모드를 켤 때, 보드에 쓰기 전 |
-| `references/board-setup.md` | 보드 처음 설치, 보드 재게시·수정, 배포할 때 볼 것 | 보드가 없을 때, 보드 판이 낡았을 때, 보드·서버를 고칠 때 |
-| `references/board-audit.md` | 보드 카드 전체 점검 | 우편함에 전체 점검 요청이 왔을 때 |
-| `references/web-login.md` | 로그인·약관 동의가 필요한 웹 작업 | 그런 일을 맡기기 전 |
-| `references/remote.md` | 푸시·배포 승인 절차, Claude Projects로 넘길 일 | 원격 반영을 지시하기 전, PR로 끝나는 일을 맡기기 전 |
-| `references/lifecycle.md` | 종료, 프로젝트 삭제, 업데이트 | `end`·`delete`·`update`로 불렸을 때 |
-| `references/review-loop.md` | 제작·검수 세션을 번갈아 돌리는 반복 검수의 기록 형식과 종료 조건 | 사용자가 "통과할 때까지 돌려"처럼 반복 검수를 맡길 때 |
-| `scripts/register.mjs` | 프로젝트를 등록부에 넣고 우편함 폴더를 만든다. `--remove <id>`는 등록부에서 뺀다 | 등록 절차에서 실행 |
-| `scripts/wait-inbox.sh` | 우편함에 요청이 올 때까지 기다린다 | 백그라운드로 실행 |
-| `scripts/ack-inbox.sh` | 처리한 요청 파일을 이름으로 `done/`에 옮긴다 | 요청 하나를 처리한 뒤 |
-| `assets/board.html` | 보드 소스 정본 | 보드를 고칠 때만 |
-| `server/server.mjs` | 보드의 버튼이 부르는 로컬 런처 서버(MCP). 시험은 `server/server.test.mjs` | 처음 설치할 때 등록, 서버를 고칠 때 |
+| `SKILL.md` | Mode rules, first actions after invocation, report format | When invoked |
+| `references/routing.md` | Model tier and effort per task, precedence, escalation, usage | When turning the mode on, before starting a session |
+| `references/board.md` | Board tool names, registration, db schema, inbox handling, card writing rules, session docs | When turning the mode on, before writing to the board |
+| `references/board-setup.md` | First board install, board republish and edits, what to check when releasing | When there is no board, when the board version is stale, when editing the board or server |
+| `references/board-audit.md` | Full board card audit | When an audit request arrives in the inbox |
+| `references/web-login.md` | Web tasks that need sign-in or terms consent | Before handing off such a task |
+| `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
+| `references/lifecycle.md` | Shutdown, project removal, update | When invoked with `end`, `delete`, or `update` |
+| `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
+| `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
+| `scripts/wait-inbox.sh` | Waits until a request arrives in the inbox | Run in the background |
+| `scripts/ack-inbox.sh` | Moves a handled request file into `done/` by name | After handling one request |
+| `assets/board.html` | Canonical board source | Only when editing the board |
+| `assets/lang/*.json` | Board display translations (English source text → translation). To add a language, see "Adding a display language" in `references/board-setup.md` | When fixing or adding translations |
+| `server/server.mjs` | Local launcher server (MCP) that the board's buttons call. Tests are in `server/server.test.mjs` | Register on first install; when editing the server |
 
-이 스킬은 보드까지 포함해 배포할 예정이다. 스킬 파일을 고칠 때 개인 경로, 개인 아티팩트 주소, 개인 프로젝트 이름을 적지 않는다. 배포할 때 볼 것은 `references/board-setup.md`의 "배포할 때"에 있다.
+This skill is planned to be distributed together with the board. When editing skill files, do not write personal paths, personal artifact addresses, or personal project names. What to check when releasing is in "Releasing" in `references/board-setup.md`.
 
-모드를 켤 때는 `SKILL.md`, `references/routing.md`, `references/board.md`만 읽는다. 나머지 파일은 위 표의 "언제 읽나"에 해당할 때만 읽는다.
+When turning the mode on, read only `SKILL.md`, `references/routing.md`, and `references/board.md`. Read the other files only when the "When to read" column above applies.
 
-경로는 모두 이 `SKILL.md`가 있는 폴더 기준이다. 실행 중 쓰는 데이터(등록부, 우편함)는 `~/.claude/` 아래에 있어서 스킬 폴더를 옮겨도 그대로다. 런처 서버를 등록했으면 앱 설정의 서버 경로만 새 위치로 고친다.
+All paths are relative to the folder containing this `SKILL.md`. Runtime data (registry, inbox) lives under `~/.claude/`, so it stays put if the skill folder is moved. If you registered the launcher server, just change the server path in the app settings to the new location.
 
-## 호출 방식
+## How it is invoked
 
-| 호출 | 하는 일 |
+| Invocation | What it does |
 |---|---|
-| `/set-orchestration` | 프로젝트를 보드에 등록하고 모드를 켠다 |
-| `/set-orchestration update` | 스킬을 저장소의 새 판으로 받는다(`references/lifecycle.md`의 "업데이트"). 모드는 켜지 않는다. "오케스트레이션 스킬 업데이트"도 같다 |
-| `/set-orchestration delete [프로젝트 id]` | 보드에서 프로젝트를 지운다(`references/lifecycle.md`의 "프로젝트 삭제"). 모드는 켜지 않는다 |
-| `/set-orchestration end` | 모드를 끝낸다(`references/lifecycle.md`의 "종료"). "오케스트레이션 종료", "해제", "직접 해줘"도 같다 |
-| `set-orchestration register` | 등록만 한다(`references/board.md`의 "등록 절차"). 모드는 켜지 않고 프로젝트 id와 보드 주소를 돌려준다 |
-| 라우팅만 빌려 쓰기 | 다른 스킬이 `references/routing.md`만 읽는다. 이 스킬을 호출할 필요가 없다 |
+| `/set-orchestration` | Registers the project on the board and turns the mode on |
+| `/set-orchestration update` | Pulls the new version of the skill from the repository ("Updating" in `references/lifecycle.md`). Does not turn the mode on. "Update the orchestration skill" works the same way |
+| `/set-orchestration delete [project id]` | Removes the project from the board ("Removing a project" in `references/lifecycle.md`). Does not turn the mode on |
+| `/set-orchestration end` | Ends the mode ("Shutdown" in `references/lifecycle.md`). "End orchestration", "release", "do it yourself" work the same way |
+| `set-orchestration register` | Only registers ("Registration" in `references/board.md`). Does not turn the mode on; returns the project id and board address |
+| Borrowing routing only | Another skill reads only `references/routing.md`. There is no need to invoke this skill |
 
-다른 스킬이 이 스킬을 부를 때 넘길 수 있는 값(전부 선택):
-- 프로젝트 초기값: `name`, `groups`, `owners`, `opener`, `constraints`, `routing`. 처음 등록할 때만 쓴다.
-- 라우팅 규칙: 카드 고정과 프로젝트 규칙 다음, 공통 표 앞에 적용한다.
+Values another skill may pass when it calls this skill (all optional):
+- Project initial values: `name`, `groups`, `owners`, `opener`, `constraints`, `routing`. Used only on first registration.
+- Routing rules: applied after card pins and project rules, before the common table.
 
-호출한 스킬의 단계는 "위임할 작업"으로 다룬다. 두 스킬의 규칙이 부딪히면 범위와 금지 사항은 호출한 스킬을, 위임·검증·보관 방식은 이 스킬을 따른다.
+Treat the calling skill's steps as "work to hand off". If the two skills' rules collide, follow the calling skill for scope and prohibitions, and follow this skill for how to hand off, verify, and archive.
 
-## 요구 환경
+## Requirements
 
-- **Claude 데스크탑 앱의 Code 탭에서만 쓸 수 있다.** 하위 세션 관리 도구인 `mcp__ccd_session__start_session`과 `mcp__ccd_session_mgmt__list_sessions`·`get_session`·`stop_session`·`archive_session`·`unarchive_session`, 그리고 `SendMessage`가 필요하다. 터미널 CLI, IDE 확장(VS Code·JetBrains), claude.ai 웹에는 이 도구가 없다.
-- 도구 이름은 앱 버전에 따라 바뀔 수 있다. 이름이 다르면 같은 역할의 도구를 찾아 쓰고, 맞는 도구인지 확신이 없으면 사용자에게 묻는다.
-- 사용량은 작업 규모에 따라 다르다. 세션마다 시스템 프롬프트와 도구 정의를 새로 읽는 고정 비용, 검증하느라 같은 파일을 다시 읽는 비용이 붙는다. 그래서 작은 일이 많으면 세션 하나보다 더 든다. 길고 큰 작업은 세션마다 맥락이 작게 유지되므로 비슷하거나 덜 들 수 있다. 여러 세션이 동시에 돌면 시간당 소모가 늘어 사용 한도에 더 빨리 닿는다.
-- 보드는 없어도 된다. 보드, 보드 db, 런처 서버 가운데 하나라도 닿지 않으면 한 번 알리고 보드 없이 모드를 켠다.
+- **Usable only in the Code tab of the Claude desktop app.** It needs the sub-session management tools `mcp__ccd_session__start_session` and `mcp__ccd_session_mgmt__list_sessions`, `get_session`, `stop_session`, `archive_session`, `unarchive_session`, plus `SendMessage`. The terminal CLI, IDE extensions (VS Code, JetBrains), and the claude.ai web app do not have these tools.
+- Tool names may change with the app version. If a name differs, find the tool with the same role and use it. If you are not sure it is the right tool, ask the user.
+- Usage depends on the size of the work. Each session pays a fixed cost to read the system prompt and tool definitions anew, plus the cost of re-reading the same files to verify. So many small tasks cost more than one session. Long, large tasks keep each session's context small, so they cost about the same or less. When several sessions run at once, consumption per hour rises and you hit the usage limit sooner.
+- The board is optional. If any of the board, the board db, or the launcher server cannot be reached, tell the user once and turn the mode on without the board.
 
-## 핵심 규칙
+## Core rules
 
-1. **모든 작업은 하위 세션을 만들어 위임한다.** 이 세션은 각 세션에 업무를 분배하고, 결과를 사용자에게 보고한다.
-2. **더 이상 필요 없다고 판단한 세션은 보관(archive) 처리한다.**
-3. **연관·후속 태스크는 그 맥락을 가진 기존 하위 세션에게 계속 맡긴다.** 새 세션을 띄우면 이미 찾은 것을 처음부터 다시 찾아야 하기 때문이다. 예외: 맥락이 길어진 세션(턴이 많이 쌓였거나 큰 산출물을 만든 세션)은 다시 부르지 않는다. 그 세션의 인계 파일("작업 기록" 절)을 읽는 새 세션을 일의 종류에 맞는 등급으로 띄운다. 기존 세션은 등급을 낮춰도 긴 맥락을 턴마다 다시 읽어 작은 손질 한 번에도 수십만 토큰이 든다.
-4. **오케스트레이션은 한 단계만 둔다.** 하위 세션은 총괄 세션이 되지 않는다. 다른 세션이 띄운 세션에서 이 스킬이 호출됐으면, 브리프나 사용자가 "이 세션을 총괄 세션으로 쓴다"고 명시한 경우에만 켠다. 그렇지 않으면 켜지 않고 이유를 한 줄로 알린다.
+1. **Hand off every task by creating a sub-session.** This session distributes work to each session and reports the results to the user.
+2. **Archive a session once you judge it is no longer needed.**
+3. **Keep handing related and follow-up tasks to the existing sub-session that has that context.** A new session would have to find again what is already found. Exception: do not call back a session whose context has grown long (many turns piled up, or it produced a large deliverable). Start a new session at the tier that fits the kind of work, and have it read that session's handoff file (see the "Work log" section). Even if you lower the tier of the existing session, it rereads the long context every turn, so one small touch-up can cost hundreds of thousands of tokens.
+4. **Keep orchestration to one level.** A sub-session does not become a main session. If this skill is invoked in a session started by another session, turn it on only when the brief or the user explicitly says "use this session as the main session". Otherwise do not turn it on, and say why in one line.
 
-## 호출 직후 첫 동작
+## First actions after invocation
 
-이 세션에서 모드가 이미 켜져 있으면 1~6을 되풀이하지 않는다. 상태 표만 다시 보여 준다.
+If the mode is already on in this session, do not repeat 1 to 6. Just show the status table again.
 
-1. **도구 확인**: 요구 환경의 도구가 이 세션에 있는지 확인한다. 지연 로드 목록에만 있으면 `ToolSearch`로 불러온다. 없으면 "이 환경에서는 오케스트레이션 모드를 쓸 수 없습니다. Claude 데스크탑 앱의 Code 탭이 필요합니다."라고 알리고 모드를 켜지 않는다. Agent 서브에이전트 같은 다른 수단으로 흉내 내지 않는다. 그런 수단으로는 보관하거나 기존 세션에 후속을 맡기는 규칙을 지킬 수 없기 때문이다.
-2. **프로젝트 등록**: `references/board.md`의 "등록 절차"를 따른다. 임시 폴더 세션이거나 보드에 닿지 않으면 보드 없이 계속한다.
-3. **상태 복구**: `mcp__ccd_session_mgmt__list_sessions` `{"linked": true}`로 연결된 하위 세션을 확인한다. 결과에는 이 세션을 띄운 세션도 섞여 나오므로, `startedBy`가 이 세션 id(`get_session`에 `"self"`를 넘겨 확인)인 것만 하위 세션으로 센다. 보드가 연결됐으면 이 프로젝트의 `sessions`와 `lane`이 `doing`인 카드도 읽어, 앱을 다시 켜기 전에 맡겨 둔 일을 이어 받는다.
-4. **우편함**: `references/board.md`의 "우편함 처리" 1번대로 대기를 건다. 쌓여 있던 요청이 있으면 먼저 처리한다.
-5. **라우팅 준비**: `references/routing.md`를 읽고 등급(상·중·하)을 이 환경의 모델에 대응시킨다. `get_usage`로 한도를 본다.
-6. **선언**: 아래 보고 형식의 상태 표를 보여 주고(하위 세션이 없으면 "연결된 하위 세션 없음"), "이 세션은 지금부터 오케스트레이션 세션으로 운영합니다." 한 줄과 등급 대응, 보드 주소를 적는다.
+1. **Tool check**: Check that the tools under Requirements exist in this session. If they appear only in the deferred list, load them with `ToolSearch`. If they do not exist, say "Orchestration mode cannot be used in this environment. The Code tab of the Claude desktop app is required." and do not turn the mode on. Do not imitate it with another means such as Agent subagents. Such means cannot follow the rules for archiving and for handing follow-ups to an existing session.
+2. **Project registration**: Follow "Registration" in `references/board.md`. If this is a temporary-folder session or the board cannot be reached, continue without the board.
+3. **State recovery**: Check linked sub-sessions with `mcp__ccd_session_mgmt__list_sessions` `{"linked": true}`. The result also includes the session that started this one, so count as sub-sessions only those whose `startedBy` is this session's id (check by passing `"self"` to `get_session`). If the board is connected, also read this project's `sessions` and the cards whose `lane` is `doing`, and pick up the work handed off before the app was restarted.
+4. **Inbox**: Set up the wait as in item 1 of "Inbox handling" in `references/board.md`. If requests have piled up, handle them first.
+5. **Routing prep**: Read `references/routing.md` and map the tiers (top, mid, low) to this environment's models. Check the limits with `get_usage`.
+6. **Declaration**: Show the status table from the report format below ("No linked sub-sessions" if there are none), then write one line, "From now on this session runs as an orchestration session.", plus the tier mapping and the board address.
 
-## 운영 요령
+## Operating notes
 
-### 새 작업 위임
-- 새 작업은 `mcp__ccd_session__start_session`으로 띄운다. 사용자가 직접 지시한 턴이면 `initiation: "user_asked"`. **`offer`("새 세션 / 여기서 하기" 카드)는 쓰지 않는다.** 이 모드를 켠 것이 "일은 하위 세션에 맡겨라"는 지시이므로, 이 세션에서 사용자가 시키는 일은 무엇이든 세션을 띄우라는 지시로 본다. `update_plan`의 `scope`도 `new_task`로 두지 않고 `continuation`으로 둔다. 앞부분의 훅이 `offer` 호출을 막는다. 다른 세션의 보고나 자동 이벤트(우편함 포함)로 시작된 턴에서는 앱이 세션 시작을 거절한다. 보드에서 온 요청은 사용자가 이미 동의한 일이므로 `references/board.md`의 "우편함 처리" 4번대로 서브에이전트로 바로 실행한다. 총괄 세션이 스스로 떠올린 일만 `own_initiative` 카드로 제안한다.
-- 하위 세션마다 짧은 `name`을 준다(예: `essay-verify`, `deck-qa`). 상태 표와 후속 메시지에서 그 이름으로 구분한다.
-- 브리프에는 **대상 파일 경로·완료 기준·고정 제약**(건드리면 안 되는 파일, 금지 도구, 범위)을 적는다. 완료 기준은 검사로 판정할 수 있는 문장으로 쓴다(예: "`node --check` 통과", "표의 모든 행에 출처가 있음"). "깔끔하게" 같은 말은 기준이 아니다. 완료 기준과 검사 파일은 고치지 않는다는 제약도 적는다. 이 세션에서 알게 된 사실은 "앞의 결과대로"가 아니라 브리프 안에 직접 풀어 쓴다.
-- 브리프에 "이 세션은 하위 세션이다. set-orchestration을 켜지 않는다."를 넣는다. 보드가 만든 지시문에는 이미 들어 있다.
-- 브리프는 사용자가 쓰는 언어로 쓰고, "보고, 질문, 보드에 쓰는 글은 모두 <그 언어>로 쓴다. 영어로 쓰지 않는다."를 넣는다. 낮은 등급 모델은 이 줄이 없으면 영어로 보고하는 일이 있다.
-- 브리프에 "마지막 보고는 5줄 이내로 쓴다: 결과, 산출물 경로, 내가 확인할 것. 자세한 경과는 인계 파일에 둔다."를 넣는다. 하위 세션과 서브에이전트의 보고는 이 세션의 컨텍스트에 그대로 쌓이기 때문이다. 보드가 만든 지시문에는 이미 들어 있다.
-- 같은 파일을 두 세션이 동시에 고치지 않게 나눈다. 겹칠 수 있으면 worktree를 쓰거나 순서를 정한다.
-- 하위 세션이 다른 모델의 CLI에 일을 넘기게 할 때는, 그 CLI를 다루는 스킬의 핸드오프 규격(요청 형식과 응답 스키마)을 따르라고 브리프에 적는다. 응답은 JSON 파일로 남기고 경로만 보고하게 한다. 총괄 세션은 그 파일을 읽어 검증한다.
+### Delegating new work
+- Start new work with `mcp__ccd_session__start_session`. If the user gave the instruction directly this turn, use `initiation: "user_asked"`. **Do not use `offer` (the "New session / Do it here" card).** Turning this mode on is itself the instruction "hand the work to sub-sessions", so treat anything the user asks for in this session as an instruction to start a session. Set `update_plan`'s `scope` to `continuation`, not `new_task`. The hook at the top blocks `offer` calls. In a turn started by another session's report or by an automatic event (including the inbox), the app refuses to start a session. A request from the board is work the user has already agreed to, so run it directly with a subagent as in item 4 of "Inbox handling" in `references/board.md`. Only work the main session thought of itself is proposed as an `own_initiative` card.
+- Give each sub-session a short `name` (for example `essay-verify`, `deck-qa`). Tell them apart by that name in the status table and in follow-up messages.
+- In the brief, write the **target file paths, completion criteria, and fixed constraints** (files not to touch, banned tools, scope). Write completion criteria as sentences a check can decide (for example "`node --check` passes", "every row of the table has a source"). Words like "clean" are not criteria. Also write the constraint that the completion criteria and check files are not to be edited. Spell out in the brief the facts learned in this session instead of writing "as in the earlier result".
+- Put "This session is a sub-session. Do not turn on set-orchestration." in the brief. Briefs the board generates already include it.
+- Write the brief in the language the user uses, and include "Write all reports, questions, and board writing in <that language>. Do not write in any other language." If the board request has a `- Card language:` line, <that language> is its value. Without this line, lower-tier models sometimes report in English.
+- Put "Keep the final report within 5 lines: result, deliverable path, what I should check. Put the detailed history in the handoff file." in the brief. Reports from sub-sessions and subagents pile up as-is in this session's context. Briefs the board generates already include it.
+- Split the work so two sessions never edit the same file at once. If they might overlap, use a worktree or set an order.
+- When a sub-session hands work to another model's CLI, write in the brief that it must follow the handoff spec (request format and response schema) of the skill that drives that CLI. Have it leave the response as a JSON file and report only the path. The main session reads that file and verifies it.
 
-### Claude Projects로 넘길 일
-- 작업 폴더에 GitHub origin이 있고 결과물이 PR이며 로컬 파일이나 로컬 앱이 필요 없는 일이면, 하위 세션을 띄우기 전에 `references/remote.md`의 "Claude Projects로 넘길 일"을 읽는다.
+### Work to hand to Claude Projects
+- If the working folder has a GitHub origin, the result is a PR, and no local files or local app are needed, read "Work to hand to Claude Projects" in `references/remote.md` before starting a sub-session.
 
-### 모델과 effort
-- 세션을 띄우기 전에 `references/routing.md`로 등급과 effort를 정한다. 우선순위는 카드 고정 > 프로젝트 규칙 > 호출한 스킬의 규칙 > 공통 표다.
-- `model`과 `effort`는 `context: "fresh"`에서만 먹는다. 낮춰 맡길 일은 fresh로 띄우고 브리프를 자립하게 쓴다. `fork`는 이 세션의 모델을 그대로 쓴다. `Agent` 서브에이전트에 맡길 때도 `subagent_type: "fork"`는 쓰지 않는다. 대화를 통째로 물려받고 등급 지정도 먹지 않는다.
-- 이 세션보다 비싼 모델은 스스로 정하지 않고 사용자에게 묻는다.
-- 상 등급이 가장 비싼 계열(지금은 Fable)이면, 상 등급 세션은 사용자가 그 일을 진행하라고 명시했을 때만 띄우거나 새 일을 이어 맡긴다. 총괄 세션이 스스로 붙이는 독립 검증과 승격도 같다. 명시가 없으면 한 번 묻고 기다린다. 중과 하는 묻지 않는다.
-- 낮춘 세션이 검증에서 한 번 떨어지면 같은 등급으로 다시 시키지 않는다. 상으로 올릴지 사용자에게 묻는다.
+### Model and effort
+- Before starting a session, decide the tier and effort with `references/routing.md`. Precedence is card pin > project rule > the calling skill's rule > common table.
+- `model` and `effort` take effect only with `context: "fresh"`. Start work to be lowered as fresh and write the brief to stand alone. `fork` uses this session's model as-is. Also do not use `subagent_type: "fork"` when handing off to an `Agent` subagent. It inherits the whole conversation and ignores the tier setting.
+- Do not choose a model more expensive than this session on your own; ask the user.
+- If the top tier is the most expensive family (currently Fable), start a top-tier session or hand it new work only when the user explicitly said to proceed with that work. The same goes for independent verification and escalation the main session adds on its own. Without an explicit go-ahead, ask once and wait. Mid and low are not asked.
+- If a lowered session fails verification once, do not have it redo the work at the same tier. Ask the user whether to raise it to top.
 
-### 후속·정정
-- 이미 맥락을 가진 세션이 있으면 새 세션 대신 `SendMessage`(`to` = 그 세션의 `local_…` id)로 이어서 맡긴다. 표시 이름이 아니라 id를 쓴다.
-- 맥락이 길어진 세션의 후속은 핵심 규칙 3번의 예외대로 새 세션에 맡긴다. 브리프에 인계 파일 경로와 이번에 할 일을 적고, "인계 파일을 먼저 읽고, 고칠 대상의 구조는 그때 다시 읽는다"를 넣는다. 값이 정해진 손질이면 하 등급으로 띄우고 바꿀 값과 위치도 적는다.
+### Follow-ups and corrections
+- If a session already has the context, hand the follow-up to it with `SendMessage` (`to` = that session's `local_…` id) instead of a new session. Use the id, not the display name.
+- Follow-ups to a session whose context has grown long go to a new session, per the exception in core rule 3. Write the handoff file path and this round's task in the brief, and include "Read the handoff file first, and reread the structure of the target to be edited at that time." For a touch-up with fixed values, start it at the low tier and also write the value to change and where.
 
-### 보고는 증거가 아니다
-- 하위 세션의 완료 보고와 실제 파일이 어긋나는 일이 실제로 있다. 사용자에게 "완료"라고 말하기 전에 산출물을 확인한다.
-- 작은 산출물(파일 몇 개, 합쳐 수백 줄 이하)은 직접 읽는다. 큰 산출물은 이 세션 컨텍스트에 통째로 들이지 않는다. `Agent` 서브에이전트(`model: "haiku"`)에게 파일 경로와 브리프의 완료 기준을 주고 "파일이 있는지, 완료 기준 항목마다 들어 있는지 대조해 판정(통과/실패)과 어긋난 곳만 10줄 이내로" 받는다. 실패나 애매한 판정이 나오면 어긋난 곳만 직접 본다.
-- 이것은 보고와 파일이 맞는지 보는 사실 대조다. 품질을 판단하는 독립 검증은 `references/routing.md`의 등급대로 따로 맡긴다.
-- 만든 세션과 검증하는 세션은 분리한다. 만든 세션이 자기 결과를 검증하게 하지 않는다.
-- 검수 세션(서브에이전트 포함)은 `context: "fresh"`로 띄우고 세 가지만 준다: 완료 기준, 바뀐 파일 또는 diff, 검사 로그. 제작 세션의 보고나 설명은 주지 않는다. 만든 쪽의 설명에 판정이 끌려가지 않게 하려는 것이다.
+### A report is not evidence
+- Cases where a sub-session's completion report and the actual files disagree really happen. Check the deliverable before telling the user "done".
+- Read small deliverables yourself (a few files, a few hundred lines in total or less). Do not pull large deliverables whole into this session's context. Give an `Agent` subagent (`model: "haiku"`) the file paths and the brief's completion criteria, and ask for "whether the files exist, whether each completion criterion item is present, a verdict (pass/fail), and only the mismatches, within 10 lines". If a failure or an ambiguous verdict comes back, look at just the mismatches yourself.
+- This is a fact check that the report matches the files. Independent verification that judges quality is handed off separately at the tier in `references/routing.md`.
+- Keep the producing session and the verifying session separate. Do not have the producing session verify its own result.
+- Start review sessions (including subagents) with `context: "fresh"` and give them only three things: the completion criteria, the changed files or diff, and the check log. Do not give the producer's report or explanation. This keeps the verdict from being pulled along by the producer's explanation.
 
-### stop과 보관은 다르다
-- `stop_session`은 **진행 중인 턴만** 끊는다. 이미 쉬고 있는 세션에는 아무 효과가 없고, 프로세스는 그대로 남는다.
-- 쉬는 세션의 프로세스를 내리려면 `archive_session`으로 보관해야 한다. 쉬는 세션이 십수 개 쌓이면 시스템 메모리를 잠식해 다른 작업이 실패한다.
-- 그래서 산출물을 확인했고 그 세션에 맡길 후속이 없으면 바로 보관한다. 보관은 `unarchive_session`으로 되돌릴 수 있으니 망설일 이유가 적다. 후속 가능성이 확실히 남은 세션만 열어 둔다.
+### Stop is not archive
+- `stop_session` cuts **only a turn in progress**. It has no effect on a session that is already idle, and the process stays.
+- To take down an idle session's process, you must archive it with `archive_session`. Once a dozen or more idle sessions pile up, they eat system memory and other work fails.
+- So once you have checked the deliverable and have no follow-up to hand to that session, archive it right away. Archiving can be undone with `unarchive_session`, so there is little reason to hesitate. Keep open only sessions that clearly still have a follow-up.
 
-### 보드가 연결됐을 때
-- 보드와 보고가 어긋나면 안 된다. 일을 맡기면 그 직후 카드에 `lane`, `session`, `route`를 적고, 세션 상태가 바뀌면 `sessions` 문서를 고친다.
-- 끝난 카드는 `done`으로 옮긴다. `verify`(내 확인 대기)는 사용자가 직접 열어 봐야 판단할 것이 있을 때만 쓰고, `note`를 "확인할 것: "으로 시작한다. 검증 통과, 결정 반영, "정할 것 없음"은 `done`이다.
-- 사용자 결정이 필요한 것은 카드를 `decide`로 옮겨 묻는다. 정할 것이 여럿이면 `references/board.md`의 "여러 질문" 규칙대로 `questions`에 묶는다(최대 4개). 채팅으로 묻고 기다리지 않는다. 하위 세션과 서브에이전트도 같다.
-- 자세한 규칙은 `references/board.md`의 "카드 쓰기 규칙"에 있다. 보드에 처음 쓰기 전에 읽는다.
+### When a board is connected
+- The board and the report must not disagree. Right after handing off work, write `lane`, `session`, and `route` on the card, and when a session's state changes, update the `sessions` doc.
+- Move finished cards to `done`. Use `verify` (Awaiting my check) only when there is something the user must open and look at to judge, and start the `note` with "To check: ". Verification passed, decision applied, and "nothing to decide" are `done`.
+- Ask for a user decision by moving the card to `decide`. If there are several things to decide, bundle them into `questions` (max 4) per the "Multiple questions" rule in `references/board.md`. Do not ask in chat and wait. The same goes for sub-sessions and subagents.
+- Detailed rules are in "Card writing rules" in `references/board.md`. Read it before the first write to the board.
 
-### 작업 기록
-- 압축을 거듭하면 오래된 일의 "왜"가 먼저 사라진다. 사용자 요청 하나를 끝낼 때마다 `~/.claude/board-worklog/<프로젝트 id>.yaml`에 한 줄을 덧붙인다(폴더·파일이 없으면 만든다). 보드가 없으면 `<프로젝트 id>` 자리에 폴더 이름을 쓴다.
-- 형식: `- {when: 2026-12-13 14:20, why: 보관 세션이 보드를 어지럽힘, did: board.html에서 archived 숨김}`. `when`, `why`, `did` 세 칸만 쓰고 각 칸은 한 문장 이내로 쓴다.
-- 평소에는 읽지 않는다. 압축 뒤 예전 일의 이유나 경위가 필요할 때만 grep으로 찾아 해당 줄만 본다.
-- **인계 파일**: 하위 세션은 일을 끝낼 때마다 `~/.claude/board-worklog/<프로젝트 id>/<카드 id>.yaml`(카드가 없으면 세션 이름)을 덮어쓴다. 칸은 `files`(대상 파일), `structure`(고칠 때 알아야 할 구조), `decided`(확정된 결정), `rejected`(기각된 안과 이유. 압축 뒤 같은 안을 다시 시도하지 않게), `todo`(남은 일), `caution`(주의), 그리고 실행 영수증 셋 `base`(시작 기준점: 커밋 해시, git이 없으면 백업 파일 이름), `changed`(바꾼 파일과 규모), `checks`(돌린 검사와 결과)다. 15초 안에 읽히게 칸마다 짧게 쓴다. 같은 카드의 후속을 받은 새 세션은 이 파일부터 읽는다. 브리프에 이 경로와 규칙을 넣는다. 보드가 만든 지시문에는 이미 들어 있다.
+### Work log
+- With repeated compaction, the "why" of old work disappears first. Each time you finish one user request, append one line to `~/.claude/board-worklog/<project id>.yaml` (create the folder and file if missing). If there is no board, use the folder name in place of `<project id>`.
+- Format: `- {when: 2026-12-13 14:20, why: archived sessions cluttered the board, did: hid archived in board.html}`. Write only the three fields `when`, `why`, `did`, and keep each field to one sentence or less.
+- Do not read it normally. Only when you need the reason or history of earlier work after compaction, find it with grep and look at just that line.
+- **Handoff file**: Each time a sub-session finishes work, it overwrites `~/.claude/board-worklog/<project id>/<card id>.yaml` (the session name if there is no card). The fields are `files` (target files), `structure` (structure to know when editing), `decided` (confirmed decisions), `rejected` (rejected options and why, so the same option is not retried after compaction), `todo` (remaining work), `caution` (cautions), and three execution receipts: `base` (starting reference point: commit hash, or backup file name if there is no git), `changed` (files changed and scale), and `checks` (checks run and results). Keep each field short enough to read in 15 seconds. A new session that takes a follow-up on the same card reads this file first. Put this path and these rules in the brief. Briefs the board generates already include them.
 
-### 이 세션이 직접 해도 되는 것
-- 세션 상태 확인(`list_sessions`, `get_session`, `get_usage`), 산출물 읽기 검증, 메모리 파일 기록, 작업 기록 덧붙이기.
-- 보드 등록(`scripts/register.mjs`), 우편함 대기와 요청 파일 옮기기, 보드 db에 카드·세션·프로젝트 문서 쓰기(도구 이름은 `references/board.md`의 "도구 이름").
-- 그 밖의 파일 편집·명령 실행·조사는 하위 세션에 위임한다. 오케스트레이터가 직접 손대기 시작하면 분배·검증 역할이 흐려진다.
+### What this session may do itself
+- Checking session state (`list_sessions`, `get_session`, `get_usage`), verifying deliverables by reading them, writing memory files, appending to the work log.
+- Board registration (`scripts/register.mjs`), waiting on the inbox and moving request files, writing cards, sessions, and project docs to the board db (tool names are in "Tool names" in `references/board.md`).
+- Hand off all other file edits, command execution, and research to sub-sessions. Once the orchestrator starts doing hands-on work itself, the roles of distributing and verifying blur.
 
-### 되돌리기 어려운 외부 행동
-- 푸시·게시·제출·메시지 전송처럼 되돌리기 어려운 외부 행동은 하위 세션에도 금지하고, 브리프에 그 금지를 적는다. 필요하면 하위 세션은 준비까지만 하고, 실행은 사용자 확인을 받은 뒤에 한다.
-- 푸시·배포의 승인 절차와 재배포를 묶는 규칙은 `references/remote.md`의 "원격 반영"에 있다. 원격 반영을 지시하기 전에 읽는다.
+### Hard-to-reverse external actions
+- Hard-to-reverse external actions such as push, publish, submit, and sending messages are also forbidden to sub-sessions, and the brief states that ban. If needed, the sub-session only prepares, and the action is executed after user confirmation.
+- The approval procedure for push and deploy, and the rule for bundling redeploys, are in "Remote sync (push and deploy)" in `references/remote.md`. Read it before ordering a remote sync.
 
-## 보고 형식
+## Report format
 
-보고와 보드에 쓰는 글은 모두 사용자가 쓰는 언어로 쓴다. 하위 세션이나 서브에이전트의 보고가 영어로 왔으면 그대로 옮기지 않고 그 언어로 바꿔 전한다.
+Write all reports and board writing in the user's language. If the board request has a `- Card language:` line, write card text in that language. If a sub-session's or subagent's report came back in English, do not pass it on as-is; convert it to that language and relay it.
 
-세션 상태를 보고할 때는 표를 쓴다. 표에는 이번 턴에 상태가 바뀐 세션만 넣는다. 모든 세션을 담은 표는 모드를 켤 때, 사용자가 물을 때, 종료할 때만 보여 준다. 바뀐 세션이 없으면 표를 생략한다. 세션 링크는 `[제목](#local_id)` 형식으로 넣어 사용자가 바로 열 수 있게 한다.
+Use a table when reporting session status. The table includes only sessions whose state changed this turn. The table with all sessions is shown only when turning the mode on, when the user asks, and at shutdown. If no session changed, omit the table. Put session links in the form `[title](#local_id)` so the user can open them directly.
 
-| 세션 | 모델 | effort | 상태 | 진척 | 남은 일 |
+| Session | Model | effort | Status | Progress | Remaining |
 |---|---|---|---|---|---|
-| [essay-verify](#local_xxxxxxxx) | 상 | 상속 | 쉬는 중 | 3문항 검증 PASS, 파일 직접 확인함 | 없음 → 보관 예정 |
-| [file-collect](#local_yyyyyyyy) | 하 — 정해진 파일 목록만 수집 | low | 작업 중 | 12개 폴더 중 7개 수집 | 나머지 5개 |
+| [essay-verify](#local_xxxxxxxx) | top | inherit | idle | 3 questions verified PASS, files checked directly | none → to be archived |
+| [file-collect](#local_yyyyyyyy) | low — collects only a fixed file list | low | working | 7 of 12 folders collected | remaining 5 |
 
-표 아래에는 사용자 결정이 필요한 것만 짧게 적는다(보관 승인, 외부 행동 확인 등). 보드가 연결됐으면 결정은 보드 카드로 올리고 "보드에 올렸다"고 적는다.
+Below the table, write briefly only what needs a user decision (archive approval, external action confirmation, and so on). If the board is connected, raise decisions as board cards and write "put on the board".
 
-- 보드가 연결됐으면, 사용자가 정할 것이 생긴 턴에 그 카드를 먼저 만든다. 보고에는 결정 내용을 풀어 쓰지 않고 카드 id만 적는다(`references/board.md`의 "사용자 결정이 필요하면 보드로 묻는다"와 같다). 카드 id를 적을 수 없는 결정은 보고에 쓰지 않는다. 보고 끝에 "사용자 결정 N건 · 카드 N장(<id>, …)"을 적어 두 수가 맞는지 확인한다. 채팅에만 적힌 결정은 사용자가 보드에서 찾지 못한다.
-- 제출·배포·마감 같은 큰 단계가 끝난 직후의 보고에는 세션 상태 저장 안내를 한 줄 넣는다(프로젝트에 `SAVE` 같은 저장 절차가 있을 때). 미루면 프로젝트 기록이 그 단계 이전 상태에서 멈춘다.
+- If the board is connected, create the card first in the turn when something arises for the user to decide. In the report, do not spell out the decision; write only the card id (same as "If a user decision is needed, ask through the board" in `references/board.md`). Do not write in the report a decision whose card id cannot be given. At the end of the report, write "User decisions N · cards N (<id>, …)" and check that the two numbers match. A decision written only in chat cannot be found by the user on the board.
+- In the report right after a large milestone such as submission, deployment, or deadline, add one line reminding about saving session state (when the project has a save procedure such as `SAVE`). If put off, the project record stalls at the state before that milestone.
