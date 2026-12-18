@@ -1,96 +1,98 @@
-# 라우팅: 작업별 모델 등급과 effort
+# Routing: model tier and effort per task
 
-하위 세션을 띄울 때 어떤 모델과 effort로 맡길지 정하는 규칙이다. 이 문서는 혼자 읽어도 성립한다. 다른 스킬이 라우팅만 빌려 쓸 때는 이 파일만 읽으면 된다.
+These are the rules for deciding which model and effort to hand a sub-session off with. This document stands on its own. When another skill borrows only the routing, it needs to read only this file.
 
-## 수단
+## Means
 
-| 시점 | 도구 | 제한 |
+| When | Tool | Limit |
 |---|---|---|
-| 세션을 띄울 때 | `start_session`의 `model`, `effort` | `context: "fresh"`에서만 먹는다. `model`은 총괄 세션과 같은 계열이거나 더 싼 것만, `effort`는 총괄 세션 이하만 받는다 |
-| 띄운 뒤 | `set_session_model`, `set_session_effort` | 다음 턴부터 적용된다. 총괄 세션보다 비싼 값은 앱이 사용자에게 묻는다 |
+| When starting a session | `model`, `effort` of `start_session` | Take effect only with `context: "fresh"`. `model` accepts only the same family as the main session or a cheaper one; `effort` accepts only the main session's level or lower |
+| After starting | `set_session_model`, `set_session_effort` | Apply from the next turn. If the value is more expensive than the main session, the app asks the user |
 
-`context: "fork"`는 총괄 세션의 모델과 effort를 그대로 쓴다. 그래서 낮춰 맡길 일은 fresh로 띄우고, 브리프만 읽어도 일할 수 있게 쓴다.
+`context: "fork"` uses the main session's model and effort as-is. So start work to be lowered as fresh, and write the brief so the work can be done from the brief alone.
 
-## 등급
+## Tiers
 
-모델 id는 여기 적지 않는다. 쓸 수 있는 모델은 요금제와 앱 버전마다 다르다.
+Model ids are not written here. The models available differ by plan and app version.
 
-- **상**: 총괄 세션과 같은 모델. `model`을 지정하지 않는다.
-- **중**: 총괄 세션보다 한 단계 싼 계열.
-- **하**: 고를 수 있는 가장 싼 계열.
+Stored tier values are `top`, `mid`, `low`; older boards may have stored `상`, `중`, `하`, which mean the same.
 
-모드를 켤 때 한 번, 등급을 모델에 대응시키고 선언 줄에 적는다(예: "상 = 이 세션 모델, 중 = …, 하 = …").
+- **top**: The same model as the main session. Do not specify `model`.
+- **mid**: A family one step cheaper than the main session.
+- **low**: The cheapest family you can choose.
 
-- 상은 `get_session`에 `"self"`를 넘겨 나온 `model`이다.
-- 중과 하는 모드를 켜는 시점에 확인할 방법이 없다. 세션 환경 안내에 적힌 모델 목록으로 잡고 선언 줄에 "잠정"이라고 적는다.
-- 그 등급으로 첫 하위 세션을 띄운 뒤 `get_session`의 `model`로 실제 값을 확인한다. 지정한 모델과 다르면(앱이 무시해 상으로 뜬 경우 등) 대응을 고치고 상태 표에 실제 값을 적는다.
-- 중이나 하에 맞는 모델이 없으면 그 등급은 상으로 띄운다.
+Once when turning the mode on, map the tiers to models and write it on the declaration line (for example "top = this session's model, mid = …, low = …").
 
-## 공통 표
+- Top is the `model` returned by passing `"self"` to `get_session`.
+- For mid and low, there is no way to check when turning the mode on. Use the model list written in the session environment notice, and write "provisional" on the declaration line.
+- After starting the first sub-session at that tier, check the actual value with `get_session`'s `model`. If it differs from the specified model (for example the app ignored it and it came up as top), fix the mapping and write the actual value in the status table.
+- If there is no model that fits mid or low, start that tier as top.
 
-| 행동 | 등급 | effort |
+## Common table
+
+| Action | Tier | effort |
 |---|---|---|
-| 파일 수집·목록화, 형식 변환, 정해진 항목 추출 | 하 | low |
-| 값이 정해진 손질(바꿀 값과 위치가 브리프에 다 적힌 수정). 고칠 대상의 구조를 그때 다시 읽고 고친다 | 하 | low |
-| 명세가 확정된 구현, 문서 초안. 뒤에 검증이 따른다 | 중 | medium |
-| 무엇이 중요한지 골라내야 하는 조사, 설계, 디버깅, 최종 문장 | 상 | 상속 |
-| 독립 검증 | 상 | 상속 |
-| 결과를 따로 검증하지 않는 일 | 상 | 상속 |
+| Collecting or listing files, format conversion, extracting fixed items | low | low |
+| Touch-ups with fixed values (a fix where the value to change and its location are all written in the brief). Reread the structure of the target to be edited at that time, then edit | low | low |
+| Implementation with a settled spec, document drafts. Verification follows | mid | medium |
+| Research that requires picking out what matters, design, debugging, final wording | top | inherit |
+| Independent verification | top | inherit |
+| Work whose result is not verified separately | top | inherit |
 
-"상속"은 `effort`를 지정하지 않는다는 뜻이다. 표의 어느 줄에도 맞지 않으면 상으로 둔다. 낮추는 쪽으로 틀리면 다시 시켜야 해서 더 비싸다.
+"Inherit" means do not specify `effort`. If no row in the table fits, use top. Erring toward lowering is more expensive because you have to redo the work.
 
-## 우선순위
+## Precedence
 
-위에 있는 것이 이긴다.
+Higher wins.
 
-1. **카드 고정**: 보드 카드의 `route`에 `by: "user"`가 있으면 그 `tier`와 `effort`를 쓴다. 우편함 요청에는 `- 라우팅 고정: 등급 …` 줄로도 온다.
-2. **프로젝트 규칙**: 보드의 `projects/<id>.routing` 목록. 항목은 `{when, tier, effort}`이고 `when`은 자연어다("자소서 초안 작성"). 맡길 작업이 `when`에 해당하는지 총괄 세션이 판단한다. 여러 줄이 맞으면 더 구체적인 줄을 쓴다.
-3. **호출한 스킬이 넘긴 규칙**: 다른 스킬이 이 스킬을 부르며 같은 형식의 규칙을 넘겼으면 쓴다.
-4. **공통 표**.
+1. **Card pin**: If the card's `route` in the board has `by: "user"`, use its `tier` and `effort`. In an inbox request it also arrives as a `- Routing pinned: tier …` line.
+2. **Project rules**: The board's `projects/<id>.routing` list. Each entry is `{when, tier, effort}`, and `when` is natural language ("cover letter draft writing"). The main session judges whether the work to hand off matches `when`. If several lines match, use the more specific one.
+3. **Rules passed by the calling skill**: If another skill called this skill and passed rules in the same format, use them.
+4. **Common table**.
 
-- 프로젝트 규칙이 공통 표의 "독립 검증은 상"과 어긋나도 프로젝트 규칙을 따른다. 상태 표의 그 세션 줄에 "프로젝트 규칙으로 낮춤"이라고 적는다.
-- 어느 단계든 총괄 세션보다 비싼 모델이나 높은 effort를 요구하면 적용하지 않는다. 사용자에게 "이 규칙은 총괄 세션 모델을 올려야 적용됩니다"라고 알리고 상으로 띄운다.
+- Even if a project rule conflicts with the common table's "independent verification is top", follow the project rule. Write "lowered by project rule" on that session's row in the status table.
+- At any step, if a rule demands a model more expensive than the main session or a higher effort, do not apply it. Tell the user "This rule can be applied only by raising the main session's model" and start at top.
 
-## 상 등급은 허락을 받고 쓴다
+## Top tier needs permission
 
-이 절은 상 등급이 고를 수 있는 가장 비싼 계열(지금은 Fable)일 때 적용한다. 총괄 세션이 그보다 싼 모델이면 상 등급도 묻지 않고 진행한다. 다만 이미 떠 있는 Fable 세션에 새 일을 이어 맡기는 것은 총괄 세션 모델과 상관없이 이 절을 따른다.
+This section applies when the top tier is the most expensive family you can choose (currently Fable). If the main session is a cheaper model, the top tier also proceeds without asking. However, handing new work to a Fable session that is already running follows this section regardless of the main session's model.
 
-가장 비싼 모델이 사소한 일이나 총괄 세션이 스스로 이어 가는 일에 쓰이면 토큰이 크게 나간다. 그래서 상 등급 세션은 사용자가 그 일을 진행하라고 명시했을 때만 띄운다. 이미 떠 있는 상 등급 세션에 새 일을 이어 맡길 때도 같다.
+If the most expensive model is used for trivial work or work the main session continues by itself, tokens go out heavily. So a top-tier session is started only when the user explicitly said to proceed with that work. The same applies when handing new work to a top-tier session that is already running.
 
-명시로 치는 것은 셋뿐이다.
+Only three things count as explicit.
 
-- 사용자가 이 턴에 채팅으로 그 일을 직접 시켰다.
-- 카드에 등급 상이 고정돼 있다(`route.by: "user"`, 우편함 요청의 `- 라우팅 고정: 등급 상`).
-- 사용자가 물음에 상으로 진행하라고 답했다(보드의 "상으로 진행" 버튼 포함).
+- The user directly ordered that work in chat this turn.
+- The card has tier top pinned (`route.by: "user"`, or `- Routing pinned: tier top` in an inbox request).
+- The user answered a question by saying to proceed at top (including the board's "Proceed at top" button).
 
-보드의 "총괄 세션에 맡기기"만으로는 명시가 아니다. 그 버튼은 등급을 총괄 세션이 고르게 맡긴다는 뜻이다.
+The board's "hand it to the main session" alone is not explicit. That button means the main session picks the tier.
 
-명시가 없으면:
+Without explicit permission:
 
-- 세션을 시작하지 않고 새 일을 이어 맡기지도 않는다. 총괄 세션이 스스로 붙이는 독립 검증과 승격도 여기에 든다. 사용자의 답이나 정정을 그대로 전하는 것은 새 일이 아니다.
-- 한 번 묻는다. 보기는 "상으로 진행 / 중으로 낮춰 진행 / 보류"다. 보드가 연결돼 있으면 `board.md`의 "우편함 처리" 4번대로 카드로 묻는다.
-- 허락은 물은 그 일 하나에만 해당한다. 다음 카드나 같은 카드의 다른 상 등급 세션에 넘겨 쓰지 않는다.
+- Do not start a session and do not hand off new work. Independent verification and escalation that the main session adds on its own are included here. Relaying the user's answer or correction as-is is not new work.
+- Ask once. The options are "Proceed at top / Lower to mid and proceed / Hold". If the board is connected, ask with a card as in item 4 of "Inbox handling" in `board.md`.
+- Permission applies only to the one piece of work asked about. Do not carry it over to the next card or to another top-tier session on the same card.
 
-중과 하는 묻지 않고 진행한다.
+Mid and low proceed without asking.
 
-## 승격
+## Escalation
 
-낮춰 맡긴 세션이 검증에서 한 번 떨어지면 같은 등급으로 다시 시키지 않는다. 상으로 올리는 데도 위의 허락이 필요하다. 먼저 묻고, 허락받으면 아래 순서로 올린다.
+If a lowered session fails verification once, do not have it redo the work at the same tier. Raising to top also needs the permission above. Ask first, and if permitted, raise it in the order below.
 
-1. 같은 세션에 `set_session_model`과 `set_session_effort`로 상(총괄 세션의 모델과 effort)까지 올린다. 맥락이 남아 있어 새 세션보다 싸다.
-2. `set_session_model`이 없거나 거절되거나 서브에이전트로 실행한 일이면 상 등급으로 새로 실행하고, 떨어진 이유를 브리프에 적는다.
+1. Raise the same session to top (the main session's model and effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session.
+2. If `set_session_model` is missing or refused, or the work ran as a subagent, run it anew at the top tier and write the reason it failed in the brief.
 
-## 사용량
+## Usage
 
-- 모드를 켤 때와 세션 3개 이상을 동시에 띄우기 전에 `get_usage`로 한도를 본다.
-- 5시간 한도나 주간 한도가 80% 이상이면 동시에 띄우지 않고 차례로 돌린다. 사용자에게 한 줄로 알린다.
-- 사용량 때문에 등급을 낮추지는 않는다. 낮출 수 있는 일은 이미 표에서 낮춰져 있다.
-- `get_usage`를 읽지 못하면(API 키, 게이트웨이 등) 이 절은 건너뛴다.
+- When turning the mode on, and before starting 3 or more sessions at the same time, check the limits with `get_usage`.
+- If the 5-hour limit or the weekly limit is 80% or more, do not start them at the same time; run them one after another. Tell the user in one line.
+- Do not lower the tier because of usage. The work that can be lowered is already lowered in the table.
+- If `get_usage` cannot be read (API key, gateway, and so on), skip this section.
 
-## 기록
+## Logging
 
-- 상태 표의 "모델"과 "effort" 열에 등급과 실제 값을 적고, 낮췄으면 이유를 한 줄 남긴다.
-- 보드가 연결돼 있으면 세션을 띄운 직후에 적는다.
-  - 카드: `route: {tier, effort, why, by: "auto"}`. 카드에 `by: "user"` 고정이 있으면 덮어쓰지 않는다.
-  - 세션 문서 `sessions/<id>`: `model`, `effort`.
-- 승격하면 카드 `route.why`에 "검증 1회 실패 → 상으로 올림"처럼 덧붙인다. 나중에 `route`와 `verify_result`를 나란히 보면 어떤 행동을 낮춰도 되는지 알 수 있다.
+- In the status table's "Model" and "effort" columns, write the tier and the actual value, and if lowered, leave a one-line reason.
+- If the board is connected, write right after starting the session.
+  - Card: `route: {tier, effort, why, by: "auto"}`. If the card has a `by: "user"` pin, do not overwrite it.
+  - Session doc `sessions/<id>`: `model`, `effort`.
+- When you escalate, append to the card's `route.why` something like "1 verification failure → raised to top". Later, comparing `route` and `verify_result` side by side shows which actions can be lowered.

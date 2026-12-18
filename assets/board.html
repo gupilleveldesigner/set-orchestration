@@ -1,5 +1,5 @@
-<title>오케스트레이션 보드</title>
-<meta name="board-version" content="2026-12-18b">
+<title>Orchestration Board</title>
+<meta name="board-version" content="2026-12-18h">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -259,18 +259,20 @@ button { cursor: pointer; }
   <header class="top">
     <div>
       <div class="proj">
-        <label for="psel">프로젝트</label>
+        <label for="psel">Project</label>
         <select id="psel" disabled></select>
-        <button class="btn ghost sm" id="pset" type="button" hidden>프로젝트 설정</button>
-        <button class="btn ghost sm" id="paudit" type="button" hidden title="총괄 세션에 이 프로젝트의 카드 전체를 실제 상태와 맞춰 보라고 요청합니다. 세션을 새로 시작하거나 이어 맡기지는 않습니다">카드 전체 점검</button>
+        <button class="btn ghost sm" id="pset" type="button" hidden>Project settings</button>
+        <button class="btn ghost sm" id="paudit" type="button" hidden title="Asks the main session to check every card in this project against its real state. It does not start or hand off any session">Audit all cards</button>
         <span id="pauditat" class="hint"></span>
+        <button class="btn ghost sm" id="preload" type="button" hidden title="Press after editing or updating the skill. The running main session re-reads the skill rule files and works by the new rules">Apply new rules to main session</button>
         <span id="porch"></span>
-        <select id="porchsel" hidden aria-label="총괄 세션 지정" title="이 프로젝트의 세션 가운데 하나를 총괄 세션으로 정합니다"></select>
-        <button class="btn ghost sm" id="popen" type="button" hidden title="이 프로젝트 폴더에 /set-orchestration이 채워진 새 세션을 엽니다">총괄 세션 열기</button>
-        <button class="btn ghost sm" id="pupdate" type="button" hidden title="이 프로젝트 폴더에 /set-orchestration update가 채워진 새 세션을 엽니다. 보내면 스킬을 새 판으로 받고, 보드가 바뀌었으면 보드도 다시 게시합니다">스킬 업데이트</button>
+        <select id="porchsel" hidden aria-label="Choose main session" title="Makes one of this project's sessions the main session"></select>
+        <button class="btn ghost sm" id="popen" type="button" hidden title="Opens a new session in this project folder with /set-orchestration filled in">Open main session</button>
+        <button class="btn ghost sm" id="pupdate" type="button" hidden title="Opens a new session in this project folder with /set-orchestration update filled in. Sending it installs the latest skill and republishes the board if it changed">Update skill</button>
+        <select id="plang" aria-label="Display language"></select>
       </div>
-      <h1 id="ptitle">오케스트레이션 보드</h1>
-      <p class="goal" id="goal">목표를 불러오는 중입니다.</p>
+      <h1 id="ptitle">Orchestration Board</h1>
+      <p class="goal" id="goal">Loading goal.</p>
       <p class="rule" id="rule" hidden></p>
     </div>
     <div class="dday" aria-live="polite">
@@ -282,50 +284,50 @@ button { cursor: pointer; }
   </header>
 
   <section class="mine" id="mine" aria-labelledby="mine-h">
-    <h2 id="mine-h">지금 내 차례 <span id="mine-n"></span></h2>
-    <p class="sub">내 결정이 필요한 카드, 날짜가 지난 카드, 그리고 담당이 나인 카드 가운데 3일 안이거나 진행 중이거나 시작할 수 있는 것을 모았습니다. 누르면 확인할 내용이 열립니다.
-      <button class="lnk" id="mine-all" type="button" aria-pressed="false">내 담당 카드 전부 보기</button></p>
-    <div class="mlist" id="mlist"><p class="sub">카드를 불러오면 여기에 채워집니다.</p></div>
+    <h2 id="mine-h">My turn now <span id="mine-n"></span></h2>
+    <p class="sub">Cards that need my decision, overdue cards, and my cards that are due within 3 days, in progress, or ready to start. Click one to see its details.
+      <button class="lnk" id="mine-all" type="button" aria-pressed="false">Show all my cards</button></p>
+    <div class="mlist" id="mlist"><p class="sub">Fills in once cards load.</p></div>
     <div id="odd" hidden></div>
   </section>
 
-  <section class="dates" id="dates" aria-label="다가오는 날짜" hidden></section>
+  <section class="dates" id="dates" aria-label="Upcoming dates" hidden></section>
 
-  <section class="sess" id="sess" aria-label="하위 세션" hidden></section>
+  <section class="sess" id="sess" aria-label="Sub-sessions" hidden></section>
 
   <div class="tools">
-    <div class="filters" id="filters" role="group" aria-label="묶음 필터"></div>
-    <span class="hint">카드를 끌어 다른 칸에 놓으면 상태가 바뀝니다. 터치 화면에서는 카드의 상태 선택을 쓰세요.</span>
+    <div class="filters" id="filters" role="group" aria-label="Group filter"></div>
+    <span class="hint">Drag a card to another column to change its status. On touch screens, use the card's status menu.</span>
     <span class="hint" id="loaded"></span>
-    <button class="lnk" id="reload" type="button" title="카드가 안 보이면 보드를 다시 불러옵니다">새로고침</button>
-    <button class="btn" id="addbtn" type="button">카드 추가</button>
+    <button class="lnk" id="reload" type="button" title="Reloads the board if cards are missing">Reload</button>
+    <button class="btn" id="addbtn" type="button">Add card</button>
   </div>
 
   <form class="panel" id="form" hidden autocomplete="off">
-    <label class="wide">제목<input id="f-title" required maxlength="120"></label>
-    <label>묶음<select id="f-group"></select></label>
-    <label>상태<select id="f-lane"></select></label>
-    <label>담당<select id="f-owner"></select></label>
-    <label>날짜<input id="f-due" type="date"></label>
-    <label>연결 세션<select id="f-session"></select></label>
-    <label>라우팅 등급 고정<select id="f-tier"><option value="">자동 (가장 비싼 모델은 다시 물음)</option><option value="상">상 (묻지 않고 진행)</option><option>중</option><option>하</option></select></label>
-    <label>effort 고정<select id="f-effort"><option value="">자동</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
-    <label class="wide">메모<textarea id="f-note" maxlength="600"></textarea></label>
-    <label class="wide">확인할 내용 (카드를 누르면 보이는 상세)<textarea id="f-detail" maxlength="6000"></textarea></label>
-    <label class="wide">근거 파일 (한 줄에 하나)<textarea id="f-sources" maxlength="2000"></textarea></label>
+    <label class="wide">Title<input id="f-title" required maxlength="120"></label>
+    <label>Group<select id="f-group"></select></label>
+    <label>Status<select id="f-lane"></select></label>
+    <label>Owner<select id="f-owner"></select></label>
+    <label>Date<input id="f-due" type="date"></label>
+    <label>Linked session<select id="f-session"></select></label>
+    <label>Pin routing tier<select id="f-tier"><option value="">Auto (asks again before the priciest model)</option><option value="top">Top (proceed without asking)</option><option value="mid">Mid</option><option value="low">Low</option></select></label>
+    <label>Pin effort<select id="f-effort"><option value="">Auto</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
+    <label class="wide">Note<textarea id="f-note" maxlength="600"></textarea></label>
+    <label class="wide">Details (shown when you click the card)<textarea id="f-detail" maxlength="6000"></textarea></label>
+    <label class="wide">Source files (one per line)<textarea id="f-sources" maxlength="2000"></textarea></label>
     <fieldset class="wide">
-      <legend>선행 카드 (이 카드들이 끝나야 시작)</legend>
+      <legend>Prerequisite cards (must finish first)</legend>
       <div class="preds" id="f-preds"></div>
     </fieldset>
-    <label class="wide">결정 내용 (내 결정 필요 카드에서 쓴 답)<textarea id="f-decision" maxlength="1000"></textarea></label>
+    <label class="wide">Decision (answer given on a needs-my-decision card)<textarea id="f-decision" maxlength="1000"></textarea></label>
     <div class="row wide">
-      <button class="btn" type="submit" id="f-save">저장</button>
-      <button class="btn ghost" type="button" id="f-cancel">취소</button>
+      <button class="btn" type="submit" id="f-save">Save</button>
+      <button class="btn ghost" type="button" id="f-cancel">Cancel</button>
     </div>
   </form>
 
-  <p class="status" id="status" role="status">보드를 불러오는 중입니다.</p>
-  <main class="board" id="board" aria-label="칸반 보드"></main>
+  <p class="status" id="status" role="status">Loading board.</p>
+  <main class="board" id="board" aria-label="Kanban board"></main>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -339,11 +341,11 @@ button { cursor: pointer; }
 </div>
 
 <div class="ov iov" id="iov" hidden>
-  <div class="ibox" role="dialog" aria-modal="true" aria-label="이미지 크게 보기">
-    <div class="ihd"><span id="icap"></span><button class="x" type="button" id="ix">닫기</button></div>
+  <div class="ibox" role="dialog" aria-modal="true" aria-label="Image viewer">
+    <div class="ihd"><span id="icap"></span><button class="x" type="button" id="ix">Close</button></div>
     <img id="iimg" alt="">
-    <div class="inav" id="inav" hidden><button class="x" type="button" id="iprev">이전</button><span id="idots"></span><button class="x" type="button" id="inext">다음</button></div>
-    <textarea id="inote" rows="2" maxlength="1000" aria-label="이 그림에 대한 의견" placeholder="이 그림에 대한 의견(결정을 보낼 때 함께 갑니다)" hidden></textarea>
+    <div class="inav" id="inav" hidden><button class="x" type="button" id="iprev">Previous</button><span id="idots"></span><button class="x" type="button" id="inext">Next</button></div>
+    <textarea id="inote" rows="2" maxlength="1000" aria-label="Comment on this image" placeholder="Comment on this image (sent along with the decision)" hidden></textarea>
   </div>
 </div>
 
@@ -351,10 +353,36 @@ button { cursor: pointer; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script>
+/* 화면 언어: 저장한 값, 없으면 브라우저 언어. 번역은 lang/<코드>.json(영어 원문 → 번역문)에 있고, 파일이 없는 언어는 영어 원문으로 뜬다.
+   지시문·요청문(모델이 읽는 글)과 카드 데이터는 번역하지 않는다 */
+/* shortcut: 아래 상수들이 시작할 때 tr()을 불러서 번역 파일을 동기 XHR로 읽는다. 브라우저가 동기 XHR을 막으면 fetch로 바꾸고 시작을 미룬다 */
+const getJSON = (p) => { try { const x = new XMLHttpRequest(); x.open('GET', p, false); x.send(); return x.status === 200 ? JSON.parse(x.responseText) : null; } catch (e) { return null; } };
+let LANG = '';
+try { LANG = localStorage.getItem('board.lang') || ''; } catch (e) {}
+if (!/^[a-z]{2,3}$/.test(LANG)) LANG = (navigator.language || 'en').slice(0, 2).toLowerCase();
+let DICT = LANG === 'en' ? {} : getJSON('lang/' + LANG + '.json');
+if (!DICT) { LANG = 'en'; DICT = {}; }
+const tr = (s) => (Object.prototype.hasOwnProperty.call(DICT, s) && typeof DICT[s] === 'string' ? DICT[s] : s);
+/* 카드에 쓰는 글의 언어: 지시문과 우편함 요청에 실어 보낸다(references/board.md) */
+const CARD_LANG = LANG === 'en' ? 'English' : (DICT._name || LANG);
+if (LANG !== 'en') {
+  document.documentElement.lang = LANG;
+  document.title = tr(document.title);
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const k = n.nodeValue.trim();
+    if (!k || tr(k) === k) continue;
+    const p = n.parentNode;
+    if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', k);
+    n.nodeValue = n.nodeValue.replace(k, tr(k));
+  }
+  for (const a of ['title', 'placeholder', 'aria-label'])
+    for (const e of document.querySelectorAll('[' + a + ']')) e.setAttribute(a, tr(e.getAttribute(a)));
+}
 /* 범용 보드: 프로젝트 값은 전부 db의 projects/<id> 문서에서 읽는다. 프로젝트 등록은 /set-orchestration 스킬이 한다(references/board.md). */
 const LANES = [
-  { k: 'todo', t: '할 일' }, { k: 'doing', t: '진행 중' }, { k: 'verify', t: '내 확인 대기' },
-  { k: 'decide', t: '내 결정 필요' }, { k: 'done', t: '완료' }
+  { k: 'todo', t: tr('To do') }, { k: 'doing', t: tr('In progress') }, { k: 'verify', t: tr('Awaiting my check') },
+  { k: 'decide', t: tr('Needs my decision') }, { k: 'done', t: tr('Done') }
 ];
 const LANE_T = Object.fromEntries(LANES.map((l) => [l.k, l.t]));
 const $ = (id) => document.getElementById(id);
@@ -362,17 +390,22 @@ const $ = (id) => document.getElementById(id);
 /* cards·sessions·goal은 지금 고른 프로젝트(pid)의 것만 담는다. applyProject()가 채운다. */
 let db = null, cards = [], sessions = [], goal = null, filter = 'all', sessionFilter = null, canWrite = true;
 let projects = [], allCards = [], allSessions = [], pid = null;
-const TIERS = ['상', '중', '하'], EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+/* 등급 값은 top/mid/low. 예전 보드가 저장한 상/중/하도 같은 뜻으로 읽는다. 화면에는 TIER_LABEL을 tr로 보인다 */
+const TIER_OLD = { 상: 'top', 중: 'mid', 하: 'low' }, TIER_LABEL = { top: 'Top', mid: 'Mid', low: 'Low' };
+const tierOf = (t) => TIER_OLD[t] || t;
+/* 지시문 안의 상태 이름은 화면 언어와 상관없이 영어로 쓴다 */
+const LANE_EN = { todo: 'To do', doing: 'In progress', verify: 'Awaiting my check', decide: 'Needs my decision', done: 'Done' };
+const TIERS = ['top', 'mid', 'low'], EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const proj = () => projects.find((p) => p.id === pid) || null;
 /* 보드 주소는 페이지에 적지 않는다. 등록 절차가 projects/<id>.boardUrl에 적어 둔 값을 지시문에 넣는다 */
-const boardUrl = () => (proj() && proj().boardUrl) || '등록부(~/.claude/board-projects.json)의 boardUrl';
+const boardUrl = () => (proj() && proj().boardUrl) || 'boardUrl in the registry (~/.claude/board-projects.json)';
 const strs = (v, d) => (Array.isArray(v) && v.length ? v.map(String) : d);
-const groups = () => strs(proj() && proj().groups, ['공통']);
-const owners = () => strs(proj() && proj().owners, ['나', 'Claude', '독립 검증']); /* 첫 번째가 "나" */
+const groups = () => strs(proj() && proj().groups, [tr('Shared')]);
+const owners = () => strs(proj() && proj().owners, [tr('Me'), 'Claude', tr('Independent review')]); /* 첫 번째가 "나" */
 const folder = () => (proj() && proj().folder) || '';
 /* 총괄 세션: 진짜 하위 세션은 이 세션이 직접 시작해야 생긴다. /set-orchestration이 projects/<id>.orchestrator에 적는다 */
-const orch = () => { const o = proj() && proj().orchestrator; return { name: (o && o.name) || '총괄 세션', id: (o && o.id) || '', asOf: (o && o.asOf) || '' }; };
-const SSTATE = { running: '진행 중', idle: '대기', archived: '보관', main: '총괄' };
+const orch = () => { const o = proj() && proj().orchestrator; return { name: (o && o.name) || tr('Main session'), id: (o && o.id) || '', asOf: (o && o.asOf) || '' }; };
+const SSTATE = { running: tr('In progress'), idle: tr('Idle'), archived: tr('Archived'), main: tr('Main') };
 let mineAll = false;
 let cardsLoaded = false, formOpen = false, editingId = null, confirmId = null;
 const busy = new Set();
@@ -442,7 +475,7 @@ function fill(node, ...kids) {
    - 빈 줄로 단락이 나뉜 메모: 첫 단락 + '정할 것·남은 질문·기다리는 것'으로 시작하는 단락
    - 빈 줄 없이 줄로 쌓인 메모: 날짜가 가장 늦은 줄 1개(줄 앞쪽의 11/9, 2026-11-11 같은 날짜, 같으면 아래 줄)
      + '정할 것·남은 질문·기다리는 것'으로 시작하는 줄. 날짜 줄이 없으면 첫 줄. 순서는 원래대로 */
-const NOTE_KEY_RE = /^\s*[-·•]?\s*(정할 것|결정할 것|남은 질문|기다리는 것)/;
+const NOTE_KEY_RE = /^\s*[-·•]?\s*(정할 것|결정할 것|남은 질문|기다리는 것|to decide|decide|open questions?|waiting (?:on|for))/i;
 function lineDate(line) {
   const s = String(line);
   const m = /(?:(\d{4})-)?(\d{1,2})[\/.-](\d{1,2})(?!\d)/.exec(s.slice(0, 28));
@@ -486,7 +519,7 @@ function daysTo(s) {
   const t = new Date(), a = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   return Math.round((new Date(y, m - 1, d) - a) / 86400000);
 }
-function ddText(n) { return n === 0 ? '오늘' : n > 0 ? 'D-' + n : 'D+' + (-n) + ' 지남'; }
+function ddText(n) { return n === 0 ? tr('Today') : n > 0 ? 'D-' + n : 'D+' + (-n) + tr(' overdue'); }
 function md(s) { const [, m, d] = s.split('-'); return Number(m) + '/' + Number(d); }
 function setStatus(msg) { const s = $('status'); s.textContent = msg || ''; s.hidden = !msg; }
 const byId = (id) => cards.find((c) => c.id === id);
@@ -506,18 +539,18 @@ function mineItems() {
   for (const c of cards) {
     if (c.lane === 'done') continue;
     const n = daysTo(c.due), d = deps(c), why = [];
-    if (c.lane === 'decide') why.push(['decide', '결정 필요']);
+    if (c.lane === 'decide') why.push(['decide', tr('Needs decision')]);
     if (n != null && n < 0) why.push(['late', ddText(n)]);
     if (c.owner === owners()[0]) {
       if (n != null && n >= 0 && n <= 3) why.push(['late', md(c.due) + ' ' + ddText(n)]);
-      if (c.lane === 'doing') why.push(['', '진행 중']);
-      if (c.lane === 'todo' && d.ready) why.push(['ready', '시작 가능']);
+      if (c.lane === 'doing') why.push(['', tr('In progress')]);
+      if (c.lane === 'todo' && d.ready) why.push(['ready', tr('Ready')]);
       if (!why.length && mineAll) why.push(['', LANE_T[c.lane] || c.lane]);
     }
     if (!why.length) continue;
-    if (d.blocked) why.push(['blk', '막힘']);
+    if (d.blocked) why.push(['blk', tr('Blocked')]);
     const w = waiters(c).length;
-    if (w) why.push(['', '기다리는 카드 ' + w]);
+    if (w) why.push(['', tr('Waiting cards: ') + w]);
     out.push({ c, why, rank: c.lane === 'decide' ? 0 : 1 });
   }
   return out.sort((a, b) => a.rank - b.rank || (a.c.due || '9999').localeCompare(b.c.due || '9999') || a.c.title.localeCompare(b.c.title, 'ko'));
@@ -527,12 +560,12 @@ function oddItems() {
   const known = new Set(projects.map((p) => p.id)), out = [];
   for (const c of allCards) {
     const why = [];
-    if (!c.project || !known.has(c.project)) why.push('프로젝트 없음' + (c.project ? ' (' + c.project + ')' : ''));
+    if (!c.project || !known.has(c.project)) why.push(tr('No project') + (c.project ? ' (' + c.project + ')' : ''));
     else if (c.project !== pid) continue;
     else {
-      if (!LANE_T[c.lane]) why.push('모르는 상태 ' + c.lane);
-      if (c.group && !groups().includes(c.group)) why.push('묶음 목록에 없음 (' + c.group + ')');
-      if (c.owner && !owners().includes(c.owner)) why.push('담당 목록에 없음 (' + c.owner + ')');
+      if (!LANE_T[c.lane]) why.push(tr('Unknown status ') + c.lane);
+      if (c.group && !groups().includes(c.group)) why.push(tr('Not in group list (') + c.group + ')');
+      if (c.owner && !owners().includes(c.owner)) why.push(tr('Not in owner list (') + c.owner + ')');
     }
     if (why.length) out.push({ c, why });
   }
@@ -543,13 +576,13 @@ function renderOdd() {
   box.hidden = !items.length;
   box.replaceChildren();
   if (!items.length) return;
-  box.append(el('p', { class: 'sub' }, '분류가 맞지 않는 카드 ' + items.length + '개. 칸이나 "지금 내 차례"에서 빠질 수 있습니다. 누르면 고칠 수 있습니다.'));
+  box.append(el('p', { class: 'sub' }, tr('Misfiled cards: ') + items.length + tr('. They may be missing from columns or "My turn now". Click to fix.')));
   for (const { c, why } of items) {
     const orphan = c.project !== pid; /* 프로젝트가 없거나 틀린 카드는 수정 창으로 고칠 수 없어, 누르면 지금 프로젝트로 가져온다 */
     box.append(el('button', { class: 'mitem', type: 'button', disabled: !canWrite || !pid,
-      title: orphan ? '누르면 이 카드를 지금 보고 있는 프로젝트로 가져옵니다' : '누르면 수정 창이 열립니다',
+      title: orphan ? tr('Click to move this card into the current project') : tr('Click to edit'),
       onclick: orphan
-        ? async () => { try { await db.collection('cards').doc(c.id).update({ project: pid }); toast('"' + c.title + '" 카드를 이 프로젝트로 가져왔습니다.'); } catch (e) { setStatus('카드를 가져오지 못했습니다.'); } }
+        ? async () => { try { await db.collection('cards').doc(c.id).update({ project: pid }); toast('"' + c.title + tr('" moved to this project.')); } catch (e) { setStatus(tr('Could not move the card.')); } }
         : () => openForm(c) },
       el('span', { class: 't' }, c.title),
       el('span', { class: 'why' }, ...why.map((t) => el('span', { class: 'pill blk' }, t)))));
@@ -559,12 +592,12 @@ function renderMine() {
   const box = $('mlist');
   renderOdd();
   $('mine-all').setAttribute('aria-pressed', String(mineAll));
-  $('mine-all').textContent = mineAll ? '지금 내 차례만 보기' : '내 담당 카드 전부 보기';
+  $('mine-all').textContent = mineAll ? tr('Show only my turn') : tr('Show all my cards');
   if (!cardsLoaded) return;
   const items = mineItems();
-  $('mine-n').textContent = items.length ? items.length + '개' : '';
+  $('mine-n').textContent = items.length ? tr('{n}').replace('{n}', items.length) : '';
   box.replaceChildren();
-  if (!items.length) { box.append(el('p', { class: 'sub' }, '지금 내 차례인 카드가 없습니다.')); return; }
+  if (!items.length) { box.append(el('p', { class: 'sub' }, tr('Nothing is waiting on you.'))); return; }
   for (const { c, why } of items) {
     box.append(el('button', { class: 'mitem', type: 'button', onclick: (e) => openDetail(c.id, e.currentTarget) },
       el('span', { class: 't' }, c.title),
@@ -586,24 +619,24 @@ function focusCard(id) {
 }
 
 function renderTop() {
-  $('ptitle').textContent = (goal && goal.name) || '오케스트레이션 보드';
+  $('ptitle').textContent = (goal && goal.name) || tr('Orchestration Board');
   $('dn').textContent = '--'; $('dd').textContent = ''; /* 프로젝트를 바꾸면 앞 프로젝트의 D-day가 남지 않게 */
   if (goal) {
-    $('goal').textContent = goal.goal || '목표가 아직 없습니다.';
+    $('goal').textContent = goal.goal || tr('No goal yet.');
     const r = $('rule');
-    if (goal.done) { r.replaceChildren(el('b', null, '끝의 기준 '), goal.done); r.hidden = false; } else r.hidden = true;
+    if (goal.done) { r.replaceChildren(el('b', null, tr('Done when ')), goal.done); r.hidden = false; } else r.hidden = true;
     const n = daysTo(goal.deadline);
     if (n != null) {
       $('dn').textContent = n === 0 ? 'D-DAY' : n > 0 ? 'D-' + n : 'D+' + (-n);
-      $('dd').textContent = '제출 목표 ' + goal.deadline + (goal.official ? ' · 공식 마감 ' + goal.official : '');
+      $('dd').textContent = tr('Target ') + goal.deadline + (goal.official ? tr(' · Official deadline ') + goal.official : '');
     }
   } else if (cardsLoaded) {
-    $('goal').textContent = '등록된 프로젝트가 없습니다.';
+    $('goal').textContent = tr('No projects registered.');
     $('rule').hidden = true;
   }
   const total = cards.length, done = cards.filter((c) => c.lane === 'done').length;
   $('bi').style.width = total ? Math.round((done / total) * 100) + '%' : '0';
-  $('bl').textContent = total ? '완료 ' + done + ' / 전체 ' + total : '';
+  $('bl').textContent = total ? tr('Done ') + done + tr(' / Total ') + total : '';
 }
 
 function renderDates() {
@@ -612,7 +645,7 @@ function renderDates() {
     .sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   box.replaceChildren();
   if (!up.length) { box.hidden = true; return; }
-  box.append(el('span', { class: 'lab' }, '다가오는 날짜'));
+  box.append(el('span', { class: 'lab' }, tr('Upcoming dates')));
   for (const c of up) {
     const n = daysTo(c.due);
     box.append(el('span', { class: 'chip' + (n <= 3 ? ' soon' : '') },
@@ -630,18 +663,18 @@ function renderSessions() {
   const order = { main: 0, running: 1, idle: 2, archived: 3 };
   const list = shown.sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9) || (a.name || '').localeCompare(b.name || ''));
   const asOf = list.map((s) => s.asOf || '').sort().pop();
-  box.append(el('span', { class: 'lab' }, '하위 세션' + (asOf ? ' (' + asOf + ' 기준)' : '')));
+  box.append(el('span', { class: 'lab' }, tr('Sub-sessions') + (asOf ? ' (' + asOf + tr(')') : '')));
   for (const s of list) {
     const count = cards.filter((c) => c.session === s.name).length;
     box.append(el('button', {
       class: 'sch', type: 'button', 'aria-pressed': String(sessionFilter === s.name),
-      title: '이 세션과 연결된 카드만 보기',
+      title: tr('Show only cards linked to this session'),
       onclick: () => { sessionFilter = sessionFilter === s.name ? null : s.name; render(); }
     }, el('span', { class: 'nm' }, s.name || s.id),
        el('span', { class: 'st ' + (s.state || '') }, SSTATE[s.state] || s.state || ''),
        s.model ? el('span', { class: 'st' }, s.model + (s.effort ? '·' + s.effort : '')) : null,
        s.title ? el('span', { class: 'tt' }, s.title) : null,
-       count ? el('span', { class: 'st' }, '카드 ' + count) : null));
+       count ? el('span', { class: 'st' }, tr('Cards: ') + count) : null));
   }
   box.hidden = false;
 }
@@ -653,7 +686,7 @@ function renderFilters() {
     box.append(el('button', {
       class: 'f', type: 'button', 'aria-pressed': String(filter === g),
       onclick: () => { filter = g; render(); }
-    }, g === 'all' ? '전체' : g));
+    }, g === 'all' ? tr('All') : g));
   }
 }
 
@@ -662,59 +695,59 @@ function routeTag(c) {
   const r = c.route;
   if (!r || !r.tier) return null;
   const pin = r.by === 'user';
-  return el('span', { class: 'tag', title: r.why || (pin ? '보드에서 고정한 라우팅' : '총괄 세션이 고른 라우팅') },
-    '라우팅 ' + r.tier + (r.effort ? '·' + r.effort : '') + (pin ? ' 고정' : '') + (r.wait && c.lane === 'decide' ? ' · 진행 허락 대기' : ''));
+  return el('span', { class: 'tag', title: r.why || (pin ? tr('Routing pinned on the board') : tr('Routing chosen by the main session')) },
+    tr('Routing ') + tr(TIER_LABEL[tierOf(r.tier)] || r.tier) + (r.effort ? '·' + r.effort : '') + (pin ? tr(' pinned') : '') + (r.wait && c.lane === 'decide' ? tr(' · awaiting go-ahead') : ''));
 }
 function cardNode(c) {
   const n = daysTo(c.due), d = deps(c), w = waiters(c);
   const live = c.lane !== 'done';
   const dueCls = 'due' + (live && n != null ? (n < 0 ? ' late' : n <= 3 ? ' soon' : '') : '');
-  const sel = el('select', { 'aria-label': c.title + ' 상태 바꾸기', 'data-fk': 'lane:' + c.id, disabled: !canWrite || busy.has(c.id),
+  const sel = el('select', { 'aria-label': c.title + tr(': change status'), 'data-fk': 'lane:' + c.id, disabled: !canWrite || busy.has(c.id),
     onchange: (e) => moveCard(c.id, e.target.value) });
   for (const l of LANES) sel.append(el('option', { value: l.k, selected: l.k === c.lane }, l.t));
   const acts = el('div', { class: 'acts' }, sel);
   if (live) {
-    acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has('top:' + c.id), title: inboxOK ? '총괄 세션 우편함에 요청을 넣습니다. 총괄 세션이 다시 묻지 않고 바로 작업을 시작합니다' : '총괄 세션에 붙여 넣을 요청을 복사합니다', onclick: () => handoffTop(c) }, inboxOK ? '총괄 세션에 맡기기 (우편함)' : '총괄 세션에 맡기기'));
-    acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), title: 'Claude 앱에 지시문이 채워진 단독 세션을 엽니다', onclick: (e) => handoff(c, e.currentTarget) }, hostOK ? '바로 열기' : '링크로 열기'));
+    acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has('top:' + c.id), title: inboxOK ? tr('Puts a request in the main session\'s inbox. It starts work right away without asking again') : tr('Copies a request to paste into the main session'), onclick: () => handoffTop(c) }, inboxOK ? tr('Hand to main session (inbox)') : tr('Hand to main session')));
+    acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), title: tr('Opens a standalone session in the Claude app with the brief filled in'), onclick: (e) => handoff(c, e.currentTarget) }, hostOK ? tr('Open now') : tr('Open via link')));
     const sb = sessBtn(c);
     if (sb) acts.append(sb);
   }
   if (canWrite) {
-    acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => openForm(c) }, '수정'));
+    acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => openForm(c) }, tr('Edit')));
     if (confirmId === c.id) {
-      acts.append(el('button', { class: 'lnk danger', type: 'button', onclick: () => removeCard(c.id) }, '정말 삭제'));
-      acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => { confirmId = null; render(); } }, '취소'));
+      acts.append(el('button', { class: 'lnk danger', type: 'button', onclick: () => removeCard(c.id) }, tr('Really delete')));
+      acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => { confirmId = null; render(); } }, tr('Cancel')));
     } else {
-      acts.append(el('button', { class: 'lnk danger', type: 'button', onclick: () => { confirmId = c.id; render(); } }, '삭제'));
+      acts.append(el('button', { class: 'lnk danger', type: 'button', onclick: () => { confirmId = c.id; render(); } }, tr('Delete')));
     }
   }
   const meta = el('div', { class: 'meta' },
     c.group ? el('span', { class: 'tag' }, c.group) : null,
     c.owner ? el('span', null, c.owner) : null,
-    c.session ? el('span', { class: 'tag sesstag' }, '세션 ' + c.session) : null,
+    c.session ? el('span', { class: 'tag sesstag' }, tr('Session ') + c.session) : null,
     routeTag(c),
     c.due ? el('span', { class: dueCls }, md(c.due) + (live && n != null ? ' ' + ddText(n) : '')) : null,
-    live && d.blocked ? el('span', { class: 'pill blk' }, '막힘') : null,
-    live && d.ready && c.lane === 'todo' ? el('span', { class: 'pill ready' }, '시작 가능') : null,
-    c.lane === 'doing' && c.decidedAt ? el('span', { class: 'pill apply', title: c.decisionQueuedAt ? '총괄 세션 우편함에 넣음 ' + c.decisionQueuedAt : '총괄 세션에 아직 전달 안 됨' }, c.decisionQueuedAt ? '결정 반영 중' : '결정 전달 필요') : null,
-    w.length ? el('span', { class: 'pill', title: w.map((x) => x.title).join(', ') }, '기다리는 카드 ' + w.length) : null);
+    live && d.blocked ? el('span', { class: 'pill blk' }, tr('Blocked')) : null,
+    live && d.ready && c.lane === 'todo' ? el('span', { class: 'pill ready' }, tr('Ready')) : null,
+    c.lane === 'doing' && c.decidedAt ? el('span', { class: 'pill apply', title: c.decisionQueuedAt ? tr('In main session inbox since ') + c.decisionQueuedAt : tr('Not yet sent to the main session') }, c.decisionQueuedAt ? tr('Applying decision') : tr('Decision not sent')) : null,
+    w.length ? el('span', { class: 'pill', title: w.map((x) => x.title).join(', ') }, tr('Waiting cards: ') + w.length) : null);
   const depLine = live && d.preds.length
-    ? el('p', { class: 'dep' }, d.blocked ? '먼저 끝낼 것: ' + d.pending.map((p) => p.title).join(' · ') : '앞 카드 ' + d.preds.length + '개 모두 끝남')
+    ? el('p', { class: 'dep' }, d.blocked ? tr('Finish first: ') + d.pending.map((p) => p.title).join(' · ') : tr('All ') + d.preds.length + tr(' prerequisite cards done'))
     : null;
   const dbox = decBox(c, 'dec');
   const p = past(c), np = noteParts(c);
   return el('article', {
     class: 'card' + (c.lane === 'todo' && d.blocked ? ' dim' : ''), id: 'card-' + c.id,
-    title: c.lane === 'todo' && d.blocked ? '선행 카드가 아직 끝나지 않아 흐리게 표시합니다' : null, draggable: canWrite && !busy.has(c.id) ? 'true' : null,
+    title: c.lane === 'todo' && d.blocked ? tr('Dimmed because prerequisite cards are not done') : null, draggable: canWrite && !busy.has(c.id) ? 'true' : null,
     ondragstart: (e) => { if (e.target.closest && e.target.closest('textarea')) return; e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); },
     ondragend: (e) => { e.currentTarget.classList.remove('dragging'); document.querySelectorAll('.lane.over').forEach((x) => x.classList.remove('over')); }
-  }, el('h3', null, el('button', { class: 'ttl', type: 'button', title: '카드 내용 자세히 보기', onclick: (e) => openDetail(c.id, e.currentTarget) }, c.title)), meta,
-    c.detail && !p.detail ? el('span', null, el('button', { class: 'pill chk', type: 'button', onclick: (e) => openDetail(c.id, e.currentTarget) }, '확인할 내용 보기')) : null,
+  }, el('h3', null, el('button', { class: 'ttl', type: 'button', title: tr('Card details'), onclick: (e) => openDetail(c.id, e.currentTarget) }, c.title)), meta,
+    c.detail && !p.detail ? el('span', null, el('button', { class: 'pill chk', type: 'button', onclick: (e) => openDetail(c.id, e.currentTarget) }, tr('View details'))) : null,
     mdNode(np.head, 'note'),
-    np.rest ? el('details', { class: 'hist' }, el('summary', null, '이전 메모 펼쳐 보기'), mdNode(np.rest, 'note')) : null,
+    np.rest ? el('details', { class: 'hist' }, el('summary', null, tr('Show earlier notes')), mdNode(np.rest, 'note')) : null,
     revBox(c, false),
     depLine,
-    c.decision && !p.decision ? el('div', { class: 'dec' }, el('b', null, '결정' + (c.decidedAt ? ' ' + md(c.decidedAt) : '')), mdNode(c.decision, '')) : null,
+    c.decision && !p.decision ? el('div', { class: 'dec' }, el('b', null, tr('Decision') + (c.decidedAt ? ' ' + md(c.decidedAt) : '')), mdNode(c.decision, '')) : null,
     dbox, acts);
 }
 
@@ -722,44 +755,45 @@ function cardNode(c) {
 function decBox(c, pfx) {
   if (c.lane !== 'decide' || !canWrite) return null;
   const tid = pfx + '-' + c.id;
-  const ta = el('textarea', { id: tid, 'data-fk': pfx + ':' + c.id, maxlength: '1000', placeholder: '정한 내용을 적어 주세요. 예: (가)안으로 간다.', value: drafts[c.id] ?? '',
+  const ta = el('textarea', { id: tid, 'data-fk': pfx + ':' + c.id, maxlength: '1000', placeholder: tr('Write what you decided. E.g. Go with option A.'), value: drafts[c.id] ?? '',
     oninput: (e) => { drafts[c.id] = e.target.value; } });
   /* 보기 버튼: 총괄 세션이 options에 적은 보기, 또는 가장 비싼 모델 진행 허락(route.wait)의 세 보기.
      누르면 그 보기 글이 결정이 되고, 아래 칸에 적은 글은 "보충:" 줄로 붙는다 */
   const wait = c.route && c.route.wait;
-  const opts = wait ? ['상으로 진행', '중으로 낮춰 진행', '보류']
+  const WAIT_EN = { 'Proceed at Top': 'Proceed at top', 'Lower to Mid and proceed': 'Lower to mid and proceed', 'Hold': 'Hold' };
+  const opts = wait ? Object.keys(WAIT_EN)
     : Array.isArray(c.options) ? c.options.filter((o) => typeof o === 'string' && o.trim()).slice(0, 6) : [];
   const pick = (t) => el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => {
     const extra = (drafts[c.id] || '').trim();
-    drafts[c.id] = t + (extra ? '\n보충: ' + extra : '');
+    drafts[c.id] = (wait ? WAIT_EN[t] : t) + (extra ? '\nNote: ' + extra : '');
     decideCard(c.id);
-  } }, t);
-  if (opts.length) ta.placeholder = '보충할 말이 있으면 적고 위 보기를 누르세요. 보기에 없는 답이면 여기에 적고 "결정 완료"를 누르세요.';
+  } }, tr(t));
+  if (opts.length) ta.placeholder = tr('Add any note here, then pick an option above. If your answer is not an option, write it here and press "Submit decision".');
   /* 여러 질문 카드(questions): 질문마다 보기를 골라 두고 "결정 완료" 한 번으로 묶어 보낸다 */
   const qs = wait ? [] : questionsOf(c);
   if (qs.length) {
     const sel = picks[c.id] || (picks[c.id] = {});
-    ta.placeholder = '보충할 말이나 보기에 없는 답을 적어 주세요.';
+    ta.placeholder = tr('Add a note, or an answer that is not among the options.');
     return el('div', { class: 'dbox' },
       ...qs.map((x, i) => el('div', { class: 'q' },
-        el('label', null, (i + 1) + '. ' + x.q + (x.options.length ? '' : ' (아래 칸에 답을 적어 주세요)')),
+        el('label', null, (i + 1) + '. ' + x.q + (x.options.length ? '' : tr(' (write your answer in the box below)'))),
         x.options.length ? el('div', { class: 'row' }, ...x.options.map((o) => el('button', {
           class: 'btn sm' + (sel[x.q] === o ? '' : ' ghost'), type: 'button', 'aria-pressed': sel[x.q] === o ? 'true' : 'false', disabled: busy.has(c.id),
           onclick: () => { sel[x.q] = o; render(); } }, o))) : null)),
-      el('label', { for: tid }, '보충 의견 또는 다른 답'),
+      el('label', { for: tid }, tr('Note or other answer')),
       ta,
       el('div', { class: 'row' },
-        el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => decideMulti(c.id) }, '결정 완료'),
-        el('span', { class: 'hint' }, '질문마다 보기를 고른 뒤 한 번에 보냅니다.')));
+        el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => decideMulti(c.id) }, tr('Submit decision')),
+        el('span', { class: 'hint' }, tr('Pick an option for each question, then send them together.'))));
   }
   return el('div', { class: 'dbox' },
-    wait ? el('span', { class: 'hint' }, '가장 비싼 모델(상 등급)로 맡길 일이라 시작하지 않고 기다립니다. 아래 보기에서 고르면 바로 진행합니다.') : null,
+    wait ? el('span', { class: 'hint' }, tr('This needs the priciest model (Top tier), so it is waiting. Pick an option below to proceed.')) : null,
     opts.length ? el('div', { class: 'row' }, ...opts.map(pick)) : null,
-    el('label', { for: tid }, opts.length ? '보충 의견 또는 다른 답' : '내 결정'),
+    el('label', { for: tid }, opts.length ? tr('Note or other answer') : tr('My decision')),
     ta,
     el('div', { class: 'row' },
-      el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => decideCard(c.id) }, '결정 완료'),
-      el('span', { class: 'hint' }, '답이 저장되고 총괄 세션에 전달됩니다. 카드는 진행 중(결정 반영 중)으로 옮겨지고, 반영이 끝나면 직접 완료로 옮깁니다.')));
+      el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => decideCard(c.id) }, tr('Submit decision')),
+      el('span', { class: 'hint' }, tr('Your answer is saved and sent to the main session. The card moves to In progress (applying decision); move it to Done yourself once it is applied.'))));
 }
 
 /* questions: [{q, options}] 중 질문 글이 있는 것만, 최대 4개·보기 6개 */
@@ -774,9 +808,9 @@ function decideMulti(id) {
   const qs = questionsOf(c), sel = picks[id] || {};
   const extra = (drafts[id] || '').trim();
   const left = qs.filter((x) => x.options.length && !sel[x.q]).length;
-  if (left) { setStatus('보기를 고르지 않은 질문이 ' + left + '개 있습니다.'); return; }
-  if (!extra && qs.some((x) => !x.options.length)) { setStatus('보기가 없는 질문의 답을 아래 칸에 적어 주세요.'); return; }
-  drafts[id] = qs.map((x, i) => (i + 1) + ') ' + x.q + ' → ' + (sel[x.q] || '(보충 참고)')).join('\n') + (extra ? '\n보충: ' + extra : '');
+  if (left) { setStatus(tr('Questions without a chosen option: ') + left + tr('.')); return; }
+  if (!extra && qs.some((x) => !x.options.length)) { setStatus(tr('Write answers to questions without options in the box below.')); return; }
+  drafts[id] = qs.map((x, i) => (i + 1) + ') ' + x.q + ' → ' + (sel[x.q] || '(see note)')).join('\n') + (extra ? '\nNote: ' + extra : '');
   decideCard(id);
 }
 
@@ -796,12 +830,12 @@ function past(c) {
 function histBox(c) {
   const p = past(c), np = noteParts(c);
   const parts = [];
-  if (np.rest) parts.push(el('section', { class: 'sec' }, el('h3', null, '이전 메모 (경과)'), mdNode(np.rest, 'pre')));
-  if (p.decision) parts.push(el('section', { class: 'sec' }, el('h3', null, '이전 결정' + (c.decidedAt ? ' (' + c.decidedAt + ')' : '')), mdNode(c.decision, 'pre')));
-  if (p.verify) parts.push(el('section', { class: 'sec' }, el('h3', null, '검증 기록'), mdNode(c.verify_result, 'pre')));
-  if (p.detail) parts.push(el('section', { class: 'sec' }, el('h3', null, '이전 확인 내용'), mdNode(c.detail, 'pre')));
+  if (np.rest) parts.push(el('section', { class: 'sec' }, el('h3', null, tr('Earlier notes (progress)')), mdNode(np.rest, 'pre')));
+  if (p.decision) parts.push(el('section', { class: 'sec' }, el('h3', null, tr('Earlier decisions') + (c.decidedAt ? ' (' + c.decidedAt + ')' : '')), mdNode(c.decision, 'pre')));
+  if (p.verify) parts.push(el('section', { class: 'sec' }, el('h3', null, tr('Review log')), mdNode(c.verify_result, 'pre')));
+  if (p.detail) parts.push(el('section', { class: 'sec' }, el('h3', null, tr('Earlier details')), mdNode(c.detail, 'pre')));
   if (!parts.length) return null;
-  return el('details', { class: 'hist' }, el('summary', null, '지난 기록 ' + parts.length + '개 펼쳐 보기 (지금 결정과 직접 관계없는 경과)'), ...parts);
+  return el('details', { class: 'hist' }, el('summary', null, tr('Show ') + parts.length + tr(' past records (not directly tied to this decision)')), ...parts);
 }
 
 /* 검토할 내용(review): 결정하기 전에 읽을 본문. 총괄 세션이 채운다. 보드에서는 펼쳐 보기, 상세 창에서는 펼친 채로 */
@@ -831,24 +865,24 @@ function reviewImages(c) {
 function withImageNotes(text, imgs, notes) {
   const lines = imgs.map((im, i) => {
     const t = im.key && notes && typeof notes === 'object' ? String(notes[im.key] || '').trim().replace(/\s*\n\s*/g, ' / ') : '';
-    return t ? (i + 1) + '번째 그림' + (im.caption ? ' (' + im.caption + ')' : '') + ': ' + t : null;
+    return t ? 'Image ' + (i + 1) + (im.caption ? ' (' + im.caption + ')' : '') + ': ' + t : null;
   }).filter(Boolean);
   if (!lines.length) return text;
-  return (text ? text + '\n\n' : '') + '[그림별 의견]\n' + lines.join('\n');
+  return (text ? text + '\n\n' : '') + '[Per-image notes]\n' + lines.join('\n');
 }
 /* 개발용 자기 검사 */
 console.assert(withImageNotes('A', [{ key: 'k1', caption: '' }], {}) === 'A');
-console.assert(withImageNotes('A', [{ key: 'k1', caption: '' }, { key: 'k2', caption: '표지' }], { k2: ' 줄1\n줄2 ' }) === 'A\n\n[그림별 의견]\n2번째 그림 (표지): 줄1 / 줄2');
-console.assert(withImageNotes('', [{ key: '', caption: '' }, { key: 'k1', caption: '' }], { k1: 'x', '': 'y' }) === '[그림별 의견]\n2번째 그림: x');
+console.assert(withImageNotes('A', [{ key: 'k1', caption: '' }, { key: 'k2', caption: 'cover' }], { k2: ' l1\nl2 ' }) === 'A\n\n[Per-image notes]\nImage 2 (cover): l1 / l2');
+console.assert(withImageNotes('', [{ key: '', caption: '' }, { key: 'k1', caption: '' }], { k1: 'x', '': 'y' }) === '[Per-image notes]\nImage 2: x');
 function imgGrid(c) {
   const imgs = reviewImages(c);
   if (!imgs.length) return null;
   return el('div', { class: 'rimgs' }, ...imgs.map((im, i) => {
-    const cap = im.caption || '이미지 ' + (i + 1);
-    if (!im.src) return el('div', { class: 'rimg bad' }, cap + ': 표시할 수 없는 주소입니다(보드 자산 id나 data:image만 표시).');
+    const cap = im.caption || tr('Image ') + (i + 1);
+    if (!im.src) return el('div', { class: 'rimg bad' }, cap + tr(': cannot display this address (only board asset ids or data:image).'));
     const img = el('img', { src: im.src, alt: cap, loading: 'lazy', decoding: 'async' });
-    img.addEventListener('error', () => { img.replaceWith(el('span', { class: 'cap' }, '이미지를 불러오지 못했습니다.')); });
-    const b = el('button', { class: 'rimg', type: 'button', title: '크게 보기' }, img, im.caption ? el('span', { class: 'cap' }, im.caption) : null);
+    img.addEventListener('error', () => { img.replaceWith(el('span', { class: 'cap' }, tr('Could not load the image.'))); });
+    const b = el('button', { class: 'rimg', type: 'button', title: tr('Enlarge') }, img, im.caption ? el('span', { class: 'cap' }, im.caption) : null);
     b.addEventListener('click', () => openImage(c.id, i, b));
     return b;
   }));
@@ -861,7 +895,7 @@ function revBox(c, inDialog) {
   const n = reviewImages(c).length;
   const d = el('details', { class: 'rev', open: open || null,
     ontoggle: inDialog ? null : (e) => { if (e.currentTarget.open) revOpen.add(c.id); else revOpen.delete(c.id); } },
-    el('summary', null, '검토할 내용' + (c.reviewAt ? ' (' + c.reviewAt + ')' : '') + (n ? ' · 이미지 ' + n : '') + (inDialog ? '' : ' 펼쳐 보기')),
+    el('summary', null, tr('Review') + (c.reviewAt ? ' (' + c.reviewAt + ')' : '') + (n ? tr(' · images ') + n : '') + (inDialog ? '' : tr(' (expand)'))),
     hasText ? mdNode(c.review, 'body') : null,
     grid);
   return d;
@@ -880,15 +914,15 @@ function showImage(i) {
   const c = byId(imgCard), imgs = c ? reviewImages(c) : [];
   if (!imgs[i]) return;
   imgIdx = i;
-  const im = imgs[i], cap = im.caption || '이미지 ' + (i + 1), notes = c.imageNotes && typeof c.imageNotes === 'object' ? c.imageNotes : {};
+  const im = imgs[i], cap = im.caption || tr('Image ') + (i + 1), notes = c.imageNotes && typeof c.imageNotes === 'object' ? c.imageNotes : {};
   if (im.src) $('iimg').src = im.src; else $('iimg').removeAttribute('src');
   $('iimg').alt = cap;
-  $('icap').textContent = (imgs.length > 1 ? (i + 1) + '/' + imgs.length + ' ' : '') + cap + (im.src ? '' : ': 표시할 수 없는 주소입니다');
+  $('icap').textContent = (imgs.length > 1 ? (i + 1) + '/' + imgs.length + ' ' : '') + cap + (im.src ? '' : tr(': cannot display this address'));
   $('inav').hidden = imgs.length < 2;
   fill($('idots'), ...imgs.map((x, k) => {
     const has = !!(x.key && String(notes[x.key] || '').trim());
     return el('button', { type: 'button', class: (k === i ? 'on' : '') + (has ? ' has' : ''), 'aria-current': k === i ? 'true' : null,
-      'aria-label': (k + 1) + '번째 그림' + (has ? ', 의견 있음' : ''), onclick: () => goImage(k) }, (k + 1) + (has ? '•' : ''));
+      'aria-label': (k + 1) + tr(' (image)') + (has ? tr(', has comment') : ''), onclick: () => goImage(k) }, (k + 1) + (has ? '•' : ''));
   }));
   const t = $('inote');
   t.hidden = !im.key;
@@ -911,7 +945,7 @@ async function saveImgNote() {
   const notes = { ...old, [im.key]: text };
   c.imageNotes = notes; /* 저장을 기다리는 사이에 넘기거나 결정을 보내도 바로 쓰이게 */
   try { await db.collection('cards').doc(c.id).update({ imageNotes: notes }); }
-  catch (e) { setStatus('그림 의견을 저장하지 못했습니다. 잠시 뒤 다시 적어 주세요.'); }
+  catch (e) { setStatus(tr('Could not save the image comment. Try again shortly.')); }
 }
 function closeImage() {
   if ($('iov').hidden) return;
@@ -945,9 +979,9 @@ function closeDetail() {
   detailOpener = null;
 }
 function copyPath(btn, text) {
-  const done = () => { btn.textContent = '복사됨'; setTimeout(() => { btn.textContent = '복사'; }, 1500); };
-  try { navigator.clipboard.writeText(text).then(done, () => { btn.textContent = '직접 선택해 복사'; }); }
-  catch (e) { btn.textContent = '직접 선택해 복사'; }
+  const done = () => { btn.textContent = tr('Copied'); setTimeout(() => { btn.textContent = tr('Copy'); }, 1500); };
+  try { navigator.clipboard.writeText(text).then(done, () => { btn.textContent = tr('Select and copy manually'); }); }
+  catch (e) { btn.textContent = tr('Select and copy manually'); }
 }
 function renderDetail() {
   const box = $('dlg');
@@ -956,46 +990,46 @@ function renderDetail() {
   if (!c) { closeDetail(); return; }
   const n = daysTo(c.due), d = deps(c), w = waiters(c), live = c.lane !== 'done';
   const relBtn = (x) => el('button', { type: 'button', onclick: () => openDetail(x.id) }, x.title + ' · ' + (LANE_T[x.lane] || x.lane));
-  const sel = el('select', { 'aria-label': '상태 바꾸기', 'data-fk': 'mlane:' + c.id, disabled: !canWrite || busy.has(c.id), onchange: (e) => moveCard(c.id, e.target.value) });
+  const sel = el('select', { 'aria-label': tr('Change status'), 'data-fk': 'mlane:' + c.id, disabled: !canWrite || busy.has(c.id), onchange: (e) => moveCard(c.id, e.target.value) });
   for (const l of LANES) sel.append(el('option', { value: l.k, selected: l.k === c.lane }, l.t));
   const srcs = Array.isArray(c.sources) ? c.sources.filter(Boolean) : [];
   const p = past(c), np = noteParts(c);
   fill(box,
     el('div', { class: 'hd' },
       el('h2', { id: 'dlg-h' }, c.title),
-      el('button', { class: 'x', type: 'button', onclick: closeDetail }, '닫기')),
+      el('button', { class: 'x', type: 'button', onclick: closeDetail }, tr('Close'))),
     el('div', { class: 'meta' },
       el('span', { class: 'pill' + (c.lane === 'decide' ? ' decide' : '') }, LANE_T[c.lane] || c.lane),
       c.group ? el('span', { class: 'tag' }, c.group) : null,
-      c.owner ? el('span', null, '담당 ' + c.owner) : null,
-      c.session ? el('span', { class: 'tag sesstag' }, '세션 ' + c.session) : null,
+      c.owner ? el('span', null, tr('Owner ') + c.owner) : null,
+      c.session ? el('span', { class: 'tag sesstag' }, tr('Session ') + c.session) : null,
       routeTag(c),
       c.due ? el('span', { class: 'due' + (live && n != null && n <= 3 ? ' soon' : '') }, c.due + (live && n != null ? ' · ' + ddText(n) : '')) : null),
     c.detail && !p.detail
-      ? el('section', { class: 'sec chkbox' }, el('h3', null, '확인할 내용'), mdNode(c.detail, 'pre'))
-      : !c.note && !revBox(c, true) ? el('p', { class: 'nodet' }, '아직 적힌 확인 내용이 없습니다. "수정"에서 직접 적거나, Claude에게 이 카드의 확인 내용을 채워 달라고 하세요.') : null,
-    np.head ? el('section', { class: 'sec' }, el('h3', null, c.lane === 'decide' ? '메모 (지금 정할 것)' : '메모'), mdNode(np.head, 'pre')) : null,
+      ? el('section', { class: 'sec chkbox' }, el('h3', null, tr('Details')), mdNode(c.detail, 'pre'))
+      : !c.note && !revBox(c, true) ? el('p', { class: 'nodet' }, tr('No details yet. Write them via "Edit", or ask Claude to fill in this card\'s details.')) : null,
+    np.head ? el('section', { class: 'sec' }, el('h3', null, c.lane === 'decide' ? tr('Note (to decide now)') : tr('Note')), mdNode(np.head, 'pre')) : null,
     revBox(c, true),
-    c.history ? el('details', { class: 'hist' }, el('summary', null, '지난 기록 펼쳐 보기'), mdNode(String(c.history), 'pre')) : null,
+    c.history ? el('details', { class: 'hist' }, el('summary', null, tr('Show past records')), mdNode(String(c.history), 'pre')) : null,
     c.lane === 'decide' ? decBox(c, 'mdec') : null,
-    c.decision && !p.decision ? el('section', { class: 'sec' }, el('h3', null, '결정' + (c.decidedAt ? ' (' + c.decidedAt + ')' : '')), mdNode(c.decision, 'pre dec'),
-      c.lane === 'doing' && c.decidedAt ? el('p', { class: 'nodet' }, c.decisionQueuedAt ? '총괄 세션 우편함에 넣었습니다(' + c.decisionQueuedAt + '). 반영이 끝나면 완료로 옮겨 주세요.' : '총괄 세션에 아직 전달되지 않았습니다.') : null,
-      c.lane === 'doing' && c.decidedAt && canWrite ? el('button', { class: 'lnk go', type: 'button', disabled: busy.has(c.id), onclick: () => sendDecision(c.id, c.decision) }, c.decisionQueuedAt ? '결정 다시 전달' : '총괄 세션에 결정 전달') : null) : null,
-    srcs.length ? el('section', { class: 'sec' }, el('h3', null, '근거 파일 (프로젝트 폴더 기준 경로)'),
+    c.decision && !p.decision ? el('section', { class: 'sec' }, el('h3', null, tr('Decision') + (c.decidedAt ? ' (' + c.decidedAt + ')' : '')), mdNode(c.decision, 'pre dec'),
+      c.lane === 'doing' && c.decidedAt ? el('p', { class: 'nodet' }, c.decisionQueuedAt ? tr('Put in the main session inbox (') + c.decisionQueuedAt + tr('). Move it to Done once applied.') : tr('Not yet sent to the main session.')) : null,
+      c.lane === 'doing' && c.decidedAt && canWrite ? el('button', { class: 'lnk go', type: 'button', disabled: busy.has(c.id), onclick: () => sendDecision(c.id, c.decision) }, c.decisionQueuedAt ? tr('Resend decision') : tr('Send decision to main session')) : null) : null,
+    srcs.length ? el('section', { class: 'sec' }, el('h3', null, tr('Source files (paths relative to the project folder)')),
       el('ul', { class: 'srcs' }, ...srcs.map((s) => {
-        const b = el('button', { class: 'lnk', type: 'button' }, '복사');
+        const b = el('button', { class: 'lnk', type: 'button' }, tr('Copy'));
         b.addEventListener('click', () => copyPath(b, s));
         return el('li', null, el('code', null, s), b);
       }))) : null,
-    d.preds.length ? el('section', { class: 'sec' }, el('h3', null, d.blocked ? '먼저 끝나야 하는 카드 (막힘)' : '앞 카드 (모두 끝남)'), el('div', { class: 'rel' }, ...d.preds.map(relBtn))) : null,
-    w.length ? el('section', { class: 'sec' }, el('h3', null, '이 카드를 기다리는 카드'), el('div', { class: 'rel' }, ...w.map(relBtn))) : null,
+    d.preds.length ? el('section', { class: 'sec' }, el('h3', null, d.blocked ? tr('Must finish first (blocked)') : tr('Prerequisites (all done)')), el('div', { class: 'rel' }, ...d.preds.map(relBtn))) : null,
+    w.length ? el('section', { class: 'sec' }, el('h3', null, tr('Cards waiting on this one')), el('div', { class: 'rel' }, ...w.map(relBtn))) : null,
     histBox(c),
     el('div', { class: 'acts' }, sel,
-      live ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has('top:' + c.id), onclick: () => handoffTop(c) }, inboxOK ? '총괄 세션에 맡기기 (우편함)' : '총괄 세션에 맡기기') : null,
-      live ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), onclick: () => { closeDetail(); handoff(c); } }, hostOK ? '바로 열기' : '링크로 열기') : null,
+      live ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has('top:' + c.id), onclick: () => handoffTop(c) }, inboxOK ? tr('Hand to main session (inbox)') : tr('Hand to main session')) : null,
+      live ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), onclick: () => { closeDetail(); handoff(c); } }, hostOK ? tr('Open now') : tr('Open via link')) : null,
       live ? sessBtn(c) : null,
-      canWrite ? el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); openForm(c); } }, '수정') : null,
-      el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); focusCard(c.id); } }, '보드에서 보기')));
+      canWrite ? el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); openForm(c); } }, tr('Edit')) : null,
+      el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); focusCard(c.id); } }, tr('Show on board'))));
 }
 
 function renderBoard() {
@@ -1003,8 +1037,8 @@ function renderBoard() {
   b.replaceChildren();
   if (cardsLoaded && !cards.length) {
     b.append(el('div', { class: 'hero-empty' }, pid
-      ? '아직 카드가 없습니다. "카드 추가"로 만들거나, Claude에게 현황표로 채워 달라고 하세요.'
-      : '등록된 프로젝트가 없습니다. 프로젝트 폴더에서 Claude에게 /set-orchestration을 실행하면 여기에 나타납니다.'));
+      ? tr('No cards yet. Create one with "Add card", or ask Claude to fill the board.')
+      : tr('No projects registered. Run /set-orchestration with Claude in a project folder and it appears here.')));
     return;
   }
   const vis = cards.filter((c) => (filter === 'all' || c.group === filter) && (!sessionFilter || c.session === sessionFilter));
@@ -1022,7 +1056,7 @@ function renderBoard() {
         if (c && canWrite && c.lane !== l.k) moveCard(id, l.k);
       }
     }, el('h2', null, l.t, el('span', null, String(list.length))));
-    if (!list.length) lane.append(el('p', { class: 'empty' }, '비어 있습니다.'));
+    if (!list.length) lane.append(el('p', { class: 'empty' }, tr('Empty.')));
     for (const c of list) lane.append(cardNode(c));
     b.append(lane);
   }
@@ -1031,55 +1065,55 @@ function renderBoard() {
 /* Claude에게 맡기기: 새 세션에 붙여 넣을 지시문 */
 /* mode: 'solo' = 링크로 열린 단독 세션, 'child' = 총괄 세션이 시작한 하위 세션 */
 function buildPrompt(c, short, mode) {
-  const d = deps(c), L = [], pj = proj();
-  L.push((pj && pj.opener) || ((pj && pj.name) || '이 프로젝트') + ' 작업을 맡깁니다.');
+  const d = deps(c), L = [], pj = proj(), lane = (x) => LANE_EN[x] || x;
+  L.push((pj && pj.opener) || 'Handing off work on ' + ((pj && pj.name) || 'this project') + '.');
   if (goal) {
-    if (goal.goal) L.push('목표: ' + goal.goal);
-    if (goal.done) L.push('끝의 기준: ' + goal.done);
-    if (goal.deadline) L.push('제출 목표 ' + goal.deadline + (goal.official ? ', 공식 마감 ' + goal.official : '') + '.');
+    if (goal.goal) L.push('Goal: ' + goal.goal);
+    if (goal.done) L.push('Done when: ' + goal.done);
+    if (goal.deadline) L.push('Target date ' + goal.deadline + (goal.official ? ', official deadline ' + goal.official : '') + '.');
   }
   L.push('');
-  L.push('맡길 카드: ' + c.title);
-  L.push('- 묶음 ' + (c.group || '미확인') + ' / 현재 상태 ' + (LANE_T[c.lane] || c.lane) + ' / 담당 ' + (c.owner || '미확인') + (c.due ? ' / 날짜 ' + c.due : ''));
-  if (c.note) L.push('- 메모: ' + c.note);
-  if (c.decision) L.push((c.lane === 'decide' ? '- 이 카드의 이전 결정(이미 반영된 것일 수 있음): ' : '- 이 카드의 결정: ') + c.decision);
-  if (c.detail && short) L.push('- 확인할 내용: 길어서 여기에는 넣지 않았다. 보드 문서 cards/' + c.id + '의 detail 필드를 먼저 읽는다.');
-  else if (c.detail) { L.push('- 확인할 내용:'); for (const line of String(c.detail).split('\n')) L.push('  ' + line); }
-  if (Array.isArray(c.sources) && c.sources.length) L.push('- 근거 파일: ' + c.sources.join(' / '));
+  L.push('Card: ' + c.title);
+  L.push('- Group ' + (c.group || 'unknown') + ' / status ' + lane(c.lane) + ' / owner ' + (c.owner || 'unknown') + (c.due ? ' / date ' + c.due : ''));
+  if (c.note) L.push('- Note: ' + c.note);
+  if (c.decision) L.push((c.lane === 'decide' ? '- Earlier decision on this card (may already be applied): ' : '- Decision on this card: ') + c.decision);
+  if (c.detail && short) L.push('- Detail: too long to include. Read the detail field of board doc cards/' + c.id + ' first.');
+  else if (c.detail) { L.push('- Detail:'); for (const line of String(c.detail).split('\n')) L.push('  ' + line); }
+  if (Array.isArray(c.sources) && c.sources.length) L.push('- Source files: ' + c.sources.join(' / '));
   if (d.preds.length) {
-    L.push('- 선행 카드:');
-    for (const p of d.preds) L.push('  · ' + p.title + ' (' + (LANE_T[p.lane] || p.lane) + ')' + (p.decision ? ' 결정: ' + p.decision : ''));
-    if (d.blocked) L.push('- 아직 끝나지 않은 선행 카드가 있다. 그 결과가 필요한 부분은 손대지 말고 준비 작업만 한 뒤 무엇을 기다리는지 보고한다.');
+    L.push('- Prerequisite cards:');
+    for (const p of d.preds) L.push('  · ' + p.title + ' (' + lane(p.lane) + ')' + (p.decision ? ' decision: ' + p.decision : ''));
+    if (d.blocked) L.push('- Some prerequisite cards are not done. Do not touch the parts that need their results; do only preparation, then report what you are waiting for.');
   }
   L.push('');
-  L.push('보드 기록 방법');
-  L.push('- 보드: ' + boardUrl() + ' (ArtifactData 도구, 문서 cards/' + c.id + ', 프로젝트 ' + pid + ')');
+  L.push('Writing to the board');
+  L.push('- Board: ' + boardUrl() + ' (ArtifactData tool, doc cards/' + c.id + ', project ' + pid + ')');
   L.push(mode === 'child'
-    ? '- 카드는 우편함에 넣을 때 이미 진행 중으로 옮겨졌다. lane과 session은 총괄 세션이 적으니 그대로 둔다.'
-    : '- 작업을 시작하면 먼저 lane을 "doing"으로, session을 이 세션 이름으로 바꾼다. 보드는 링크만 열었을 뿐 카드를 옮기지 않았다.');
+    ? '- The card was already moved to doing when it was put in the inbox. The main session writes lane and session; leave them.'
+    : '- When you start, first set lane to "doing" and session to this session\'s name. The board only opened a link; it did not move the card.');
   L.push(mode === 'child'
-    ? '- 끝나면 note에 결과와 산출물 경로를 적고 보고한다. 내가 직접 봐야 판단할 것(내보낼 문장 초안, 디자인 등)이 있으면 "확인할 것: "으로 시작하는 줄에 무엇을 볼지 적는다. 없으면 그 줄을 쓰지 않는다. lane은 총괄 세션이 확인한 뒤 옮긴다.'
-    : '- 끝나면 note에 결과와 산출물 경로를 적고 lane을 "done"으로 옮긴다. 검증 통과, 결정 반영, "정할 것 없음"은 done이다. 내가 직접 열어 봐야 판단할 것(내보낼 문장 초안, 디자인, 화면 등)이 있을 때만 "verify"(내 확인 대기)로 옮기고, note를 "확인할 것: "으로 시작해 볼 파일·화면과 판단할 것을 적는다. 그 줄을 쓸 수 없으면 done이다.');
-  L.push('- 내 결정이나 답이 필요하면 채팅으로 묻지 않는다. lane을 "decide"로 옮기고 note에 답할 수 있는 질문 하나를 적는다. 보기가 있으면 options에 글 배열로 적는다. 사용자가 읽고 정할 본문은 review 필드에 적는다(로컬 파일 경로만 적지 않는다). 그 뒤 "보드에 물었다"고 보고하고 멈춘다. 답은 총괄 세션이 전해 준다. 여러 번 물어야 하는 일도 질문을 하나씩 이렇게 올린다. 정할 것이 여럿이면 note·detail·review에 질문을 늘어놓지 말고, 서로 따로 답할 수 있는 질문은 questions에 [{"q": "질문", "options": ["보기", ...]}, ...]로 최대 4개 적는다(보기는 질문마다 최대 6개, 이때 options는 비운다). 사용자가 질문마다 보기를 골라 한 번에 보낸다. 5개 이상이거나 앞 답에 따라 달라지는 질문은 그 답을 받은 뒤 새 decide 카드로 올린다.');
-  L.push('- 보고, 질문, 보드에 쓰는 글은 모두 이 지시문과 같은 언어로 쓴다. 영어로 쓰지 않는다.');
-  L.push('- 쓸 때는 update로 바뀐 필드만 쓰고, 다른 필드는 지우지 않는다.');
+    ? '- When done, write the result and output paths in note and report. If there is something I must look at myself to judge (a draft text to send, a design, etc.), add a line starting with "To check: " saying what to look at. Otherwise omit that line. The main session moves lane after checking.'
+    : '- When done, write the result and output paths in note and move lane to "done". Passed checks, applied decisions and "nothing to decide" are done. Move to "verify" (Awaiting my check) only when I must open something myself to judge it (a draft text to send, a design, a screen, etc.), and start note with "To check: " naming the files or screens and what to judge. If you cannot write that line, it is done.');
+  L.push('- If you need my decision or answer, do not ask in chat. Move lane to "decide" and write one answerable question in note. If there are choices, put them in options as an array of strings. Put any text I must read to decide in the review field (not just a local file path). Then report "asked on the board" and stop. The main session will relay the answer. Work that needs several questions asks them one at a time like this. If there are several things to decide, do not list questions in note, detail or review; put questions that can be answered independently in questions as [{"q": "question", "options": ["choice", ...]}, ...], at most 4 (at most 6 choices each; leave options empty then). I pick a choice per question and send them at once. Five or more questions, or questions that depend on an earlier answer, go up as a new decide card after that answer arrives.');
+  L.push('- Write all reports, questions and board text in ' + CARD_LANG + '. Do not use any other language.');
+  L.push('- Write with update, only the changed fields. Do not erase other fields.');
   /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
   /* 하위 보고는 총괄 세션 컨텍스트에 그대로 쌓이므로 짧게 받는다 */
-  L.push('- 마지막 보고는 5줄 이내로 쓴다: 결과, 산출물 경로, 내가 확인할 것. 자세한 경과는 아래 인계 파일에 둔다.');
-  L.push('- 인계 파일 ~/.claude/board-worklog/' + pid + '/' + c.id + '.yaml: 이미 있으면 작업 전에 먼저 읽는다. 고칠 대상의 구조는 그때 다시 읽는다. 일을 끝낼 때마다 이 파일을 덮어쓴다(폴더가 없으면 만든다). 칸은 files(대상 파일), structure(고칠 때 알아야 할 구조), decided(확정된 결정), rejected(기각된 안과 이유), todo(남은 일), caution(주의), base(시작 기준점: 커밋 해시, git이 없으면 백업 파일 이름), changed(바꾼 파일과 규모), checks(돌린 검사와 결과)다. 칸마다 짧게 쓴다. 이 카드의 후속은 이 파일만 읽은 새 세션이 받는다.');
+  L.push('- Keep the final report within 5 lines: result, output paths, what I should check. Put the detailed history in the handoff file below.');
+  L.push('- Handoff file ~/.claude/board-worklog/' + pid + '/' + c.id + '.yaml: if it exists, read it before working; reread the structure of what you change at that time. Overwrite this file each time you finish a piece of work (create the folder if missing). Its fields are files (target files), structure (structure to know when changing), decided (settled decisions), rejected (rejected options and why), todo (remaining work), caution (cautions), base (starting point: commit hash, or the backup file name without git), changed (changed files and size), checks (checks run and results). Keep each field short. Follow-ups on this card go to a new session that reads only this file.');
   const o = orch(), side = pj && pj.sidebarGroup;
   if (mode === 'child') {
     L.push('');
-    L.push('이 작업은 총괄 세션이 맡긴 하위 작업이다(하위 세션 또는 서브에이전트). set-orchestration을 켜지 않는다.');
+    L.push('This is a sub-task handed off by the main session (a sub-session or subagent). Do not turn on set-orchestration.');
   } else if (side || o.id) {
     L.push('');
-    L.push('세션 정리 (보드 링크로 열린 단독 세션이라 총괄 세션의 하위가 아니다)');
-    if (side) L.push('- 시작하면 사이드바 그룹 "' + side + '"에 이 세션(self)을 넣는다(ccd_sidebar의 list_groups로 id를 찾고 move_sessions).');
-    if (o.id) L.push('- 끝나면 총괄 세션 "' + o.name + '"(' + o.id + ')에 SendMessage로 결과를 한두 줄 보낸다.');
+    L.push('Session housekeeping (this is a standalone session opened from a board link, not under the main session)');
+    if (side) L.push('- When you start, put this session (self) in sidebar group "' + side + '" (find the id with ccd_sidebar list_groups, then move_sessions).');
+    if (o.id) L.push('- When done, send a one- or two-line result to the main session "' + o.name + '" (' + o.id + ') with SendMessage.');
   }
   L.push('');
-  L.push('제약');
-  L.push('- 작업 폴더: ' + (folder() || '미확인'));
+  L.push('Constraints');
+  L.push('- Working folder: ' + (folder() || 'unknown'));
   for (const x of strs(pj && pj.constraints, [])) L.push('- ' + x);
   return L.join('\n');
 }
@@ -1106,17 +1140,18 @@ function handoffLink(c) {
 /* 총괄 세션에 맡기기: 총괄 세션에 붙여 넣을 요청을 복사한다. 총괄 세션이 진짜 하위 세션을 시작한다. */
 function topRequest(c) {
   return [
-    '보드 카드 하나를 하위 세션으로 맡겨 줘.',
-    '- 프로젝트: ' + pid,
-    '- 보드: ' + boardUrl() + ' (ArtifactData 도구, 문서 cards/' + c.id + ')',
-    '- 카드: ' + c.title,
-    c.route && c.route.by === 'user' && c.route.tier ? '- 라우팅 고정: 등급 ' + c.route.tier + (c.route.effort ? ', effort ' + c.route.effort : '')
-      : '- 라우팅 고정 없음: 가장 비싼 모델(상 등급)이 필요한 일이면 시작하지 말고 카드를 decide로 옮겨 진행 허락을 묻는다.',
-    '- 보드에서 맡긴 것이 진행 동의다. 제안 카드나 채팅으로 되묻지 않고 바로 시작한다.',
-    '- 이 일을 이미 맡은 하위 세션이나 서브에이전트가 있으면 거기에 이어서 맡기고, 없으면 새로 실행한다.',
-    '- 하위 세션에는 아래 지시문을 그대로 넘긴다.',
+    'Hand off one board card to a sub-session.',
+    '- Project: ' + pid,
+    '- Card language: ' + CARD_LANG,
+    '- Board: ' + boardUrl() + ' (ArtifactData tool, doc cards/' + c.id + ')',
+    '- Card: ' + c.title,
+    c.route && c.route.by === 'user' && c.route.tier ? '- Routing pinned: tier ' + tierOf(c.route.tier) + (c.route.effort ? ', effort ' + c.route.effort : '')
+      : '- No routing pin: if the work needs the priciest model (top tier), do not start; move the card to decide and ask permission to proceed.',
+    '- Handing it off from the board is consent to proceed. Start right away without a proposal card or a question in chat.',
+    '- If a sub-session or subagent already holds this work, continue it there; otherwise start a new one.',
+    '- Pass the brief below to the sub-session unchanged.',
     '',
-    '--- 하위 세션 지시문 ---',
+    '--- Sub-session brief ---',
     buildPrompt(c, false, 'child')
   ].filter((x) => x != null).join('\n');
 }
@@ -1125,8 +1160,8 @@ async function handoffTop(c) {
   const req = topRequest(c);
   const copied = copyText(req); // 클릭 처리 안에서 먼저 복사해 둔다(우편함이 안 되면 붙여 넣기로 대신)
   const pasteMsg = (ok) => ok
-    ? '요청을 복사했습니다. "' + orch().name + '" 세션에 붙여 넣고 보내면 그 세션이 하위 세션을 시작합니다.'
-    : '자동 복사가 막혀 있습니다. 보드를 Claude 데스크톱 앱에서 열어 다시 눌러 주세요.';
+    ? tr('Request copied. Paste it into the "') + orch().name + tr('" session and send it; that session starts a sub-session.')
+    : tr('Automatic copy is blocked. Open the board in the Claude desktop app and press again.');
   if (!mcp || !inboxOK) { toast(pasteMsg(await copied)); return; }
   const key = 'top:' + c.id;
   if (opening.has(key)) return;
@@ -1134,15 +1169,15 @@ async function handoffTop(c) {
   try {
     await mcp.callTool(HOST, 'post_to_inbox', { cardId: c.id, request: req, project: pid });
     /* 총괄 세션에 명령을 넣었으니 카드는 바로 진행 중으로 옮긴다(하위 세션 이름은 총괄 세션이 적는다) */
-    if (db && c.lane !== 'doing') { try { await db.collection('cards').doc(c.id).update({ lane: 'doing' }); } catch (e) { setStatus('카드를 진행 중으로 옮기지 못했습니다. 직접 옮겨 주세요.'); } }
-    toast('"' + orch().name + '" 세션 우편함에 넣고 카드를 진행 중으로 옮겼습니다. 그 세션이 대기 중이면 곧 깨어나 바로 작업을 시작합니다.' +
-      (c.route && c.route.by === 'user' ? '' : ' 등급을 고정하지 않았으므로, 가장 비싼 모델이 필요한 일이면 "내 결정 필요"로 돌아옵니다.'));
+    if (db && c.lane !== 'doing') { try { await db.collection('cards').doc(c.id).update({ lane: 'doing' }); } catch (e) { setStatus(tr('Could not move the card to In progress. Please move it yourself.')); } }
+    toast('"' + orch().name + tr('" session inbox got it, and the card moved to In progress. If that session is idle, it wakes up shortly and starts work.') +
+      (c.route && c.route.by === 'user' ? '' : tr(' No tier was pinned, so if it needs the priciest model it comes back to "Needs my decision".')));
   } catch (e) {
     const code = e && e.code;
     if (code === 'server_not_connected') inboxOK = false;
-    const why = code === 'cancelled' ? '우편함 넣기를 취소했습니다. '
-      : (code === 'not_in_manifest' || code === 'approval_required') ? '이 보드에서 우편함 쓰기가 허용되지 않았습니다. '
-      : '우편함에 넣지 못했습니다. ';
+    const why = code === 'cancelled' ? tr('Inbox delivery cancelled. ')
+      : (code === 'not_in_manifest' || code === 'approval_required') ? tr('This board is not allowed to write to the inbox. ')
+      : tr('Could not deliver to the inbox. ');
     toast(why + pasteMsg(await copied));
   }
   opening.delete(key); render();
@@ -1156,17 +1191,17 @@ async function handoff(c, opener) {
   if (opening.has(c.id)) return;
   opening.add(c.id);
   render();
-  toast('Claude 앱에 새 세션을 여는 중입니다. 앱이 허용 여부를 물으면 "허용"을 눌러 주세요.');
+  toast(tr('Opening a new session in the Claude app. If the app asks, press "Allow".'));
   try {
     await mcp.callTool(HOST, 'open_in_claude_app', { cardId: c.id, prompt: text, project: pid });
-    toast('Claude 앱에 새 세션을 열었습니다. 프로젝트 폴더 사용을 허용하고 보내기를 누르면 시작됩니다.');
+    toast(tr('Opened a new session in the Claude app. Allow the project folder and press Send to start.'));
   } catch (e) {
     const code = e && e.code;
-    let why = '응답이 없어 앱이 열렸는지 알 수 없습니다. Claude 앱에 새 세션이 생겼는지 먼저 확인하세요.';
-    if (code === 'server_not_connected') { hostOK = false; why = '바로 열기 연결을 찾지 못했습니다. Claude 앱을 완전히 껐다 켜면 다시 연결됩니다.'; }
-    else if (code === 'cancelled') why = '앱 열기를 취소했습니다.';
-    else if (code === 'not_in_manifest' || code === 'approval_required') why = '이 보드에서 앱 열기가 허용되지 않았습니다. 다시 누르면 허용 여부를 묻습니다.';
-    else if (code === 'tool_error') why = '앱을 열지 못했습니다. ' + (e.message || '');
+    let why = tr('No response, so it is unclear whether the app opened. Check the Claude app for a new session first.');
+    if (code === 'server_not_connected') { hostOK = false; why = tr('Could not find the Open-now connection. Fully restart the Claude app to reconnect.'); }
+    else if (code === 'cancelled') why = tr('Opening the app was cancelled.');
+    else if (code === 'not_in_manifest' || code === 'approval_required') why = tr('This board is not allowed to open the app. Press again to be asked.');
+    else if (code === 'tool_error') why = tr('Could not open the app. ') + (e.message || '');
     openHandoff(c, opener, why, copied);
   }
   opening.delete(c.id);
@@ -1180,32 +1215,32 @@ function openHandoff(c, opener, note, copied) {
   const copyBtn = (label, value, okMsg) => {
     const b = el('button', { class: 'btn ghost', type: 'button' }, label);
     b.addEventListener('click', () => {
-      copyText(value).then((ok) => toast(ok ? okMsg : '자동 복사가 막혀 있습니다. 보드를 Claude 데스크톱 앱에서 열어 다시 시도해 주세요.'));
+      copyText(value).then((ok) => toast(ok ? okMsg : tr('Automatic copy is blocked. Open the board in the Claude desktop app and try again.')));
     });
     return b;
   };
   fill($('hdlg'),
     el('div', { class: 'hd' },
-      el('h2', { id: 'hdlg-h' }, 'Claude에게 맡기기 · ' + c.title),
-      el('button', { class: 'x', type: 'button', onclick: closeHandoff }, '닫기')),
+      el('h2', { id: 'hdlg-h' }, tr('Hand to Claude · ') + c.title),
+      el('button', { class: 'x', type: 'button', onclick: closeHandoff }, tr('Close'))),
     note ? el('p', { class: 'nodet' }, note) : null,
-    el('p', { class: 'pre', id: 'hdlg-state' }, '링크를 복사하는 중입니다.'),
+    el('p', { class: 'pre', id: 'hdlg-state' }, tr('Copying the link.')),
     el('ol', { class: 'pre steps' },
-      el('li', null, tooLong ? 'Claude 앱에서 새 Code 세션을 엽니다.' : '웹 브라우저(Chrome·Edge 등)의 주소창에 붙여 넣고 Enter를 누릅니다.'),
-      el('li', null, tooLong ? '입력창에 붙여 넣고 보내기를 누릅니다.' : 'Claude 앱에 새 Code 세션이 열립니다. 프로젝트 폴더를 써도 되는지 물으면 허용합니다.'),
-      tooLong ? null : el('li', null, '입력창에 채워진 지시문을 확인하고 보내기를 누르면 시작됩니다.')),
-    el('p', { class: 'nodet' }, '카드는 시작된 세션이 직접 진행 중으로 옮깁니다.' +
-      (tooLong ? ' 지시문이 길어 링크 대신 지시문을 복사했습니다.' : short ? ' 지시문이 길어 "확인할 내용"은 빼고 넣었고, 세션이 보드에서 읽습니다.' : '')),
+      el('li', null, tooLong ? tr('Open a new Code session in the Claude app.') : tr('Paste it into a web browser\'s address bar (Chrome, Edge, etc.) and press Enter.')),
+      el('li', null, tooLong ? tr('Paste it into the input box and press Send.') : tr('A new Code session opens in the Claude app. Allow the project folder if asked.')),
+      tooLong ? null : el('li', null, tr('Check the brief in the input box and press Send to start.'))),
+    el('p', { class: 'nodet' }, tr('The started session moves the card to In progress itself.') +
+      (tooLong ? tr(' The brief was too long for a link, so the brief itself was copied.') : short ? tr(' The brief was long, so "Details" was left out; the session reads it from the board.') : '')),
     el('div', { class: 'acts' },
-      tooLong ? null : copyBtn('링크 다시 복사', url, '링크를 복사했습니다. 브라우저 주소창에 붙여 넣고 Enter를 누르세요.'),
-      copyBtn('지시문만 복사', text, '지시문을 복사했습니다. Claude 앱에서 새 세션을 열고 붙여 넣으세요.')),
-    el('p', { class: 'nodet' }, '지시문 ' + text.length.toLocaleString() + '자.'));
+      tooLong ? null : copyBtn(tr('Copy link again'), url, tr('Link copied. Paste it into the browser address bar and press Enter.')),
+      copyBtn(tr('Copy brief only'), text, tr('Brief copied. Open a new session in the Claude app and paste it.'))),
+    el('p', { class: 'nodet' }, tr('Brief: ') + text.length.toLocaleString() + tr(' characters.')));
   first.then((ok) => {
     const st = $('hdlg-state');
     if (!st) return;
     st.textContent = ok
-      ? (tooLong ? '지시문을 복사했습니다.' : '앱을 여는 링크를 복사했습니다.')
-      : '자동 복사가 막혀 있습니다. 아래 버튼을 한 번 더 눌러 주세요.';
+      ? (tooLong ? tr('Brief copied.') : tr('Copied the link that opens the app.'))
+      : tr('Automatic copy is blocked. Press a button below once more.');
   });
   $('hov').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1238,7 +1273,7 @@ function refill(s, items, keep) {
 }
 function fillSessionSelect(cur) {
   const s = $('f-session');
-  s.replaceChildren(el('option', { value: '' }, '연결 안 함'));
+  s.replaceChildren(el('option', { value: '' }, tr('None')));
   const names = sessions.map((x) => x.name).filter(Boolean);
   if (cur && !names.includes(cur)) names.unshift(cur);
   for (const nm of names) s.append(el('option', { value: nm }, nm));
@@ -1250,7 +1285,7 @@ function fillPreds(c) {
   const sel = new Set(c && Array.isArray(c.after) ? c.after : []);
   const others = cards.filter((x) => !c || x.id !== c.id)
     .sort((a, b) => (groups().indexOf(a.group) - groups().indexOf(b.group)) || a.title.localeCompare(b.title, 'ko'));
-  if (!others.length) { box.append(el('span', null, '다른 카드가 없습니다.')); return; }
+  if (!others.length) { box.append(el('span', null, tr('No other cards.'))); return; }
   for (const o of others) {
     const id = 'pred-' + o.id;
     box.append(el('label', { for: id },
@@ -1267,7 +1302,7 @@ function openForm(c) {
   $('f-lane').value = c ? c.lane : 'todo';
   $('f-owner').value = c && c.owner ? c.owner : owners()[0];
   const pin = c && c.route && c.route.by === 'user' ? c.route : null;
-  $('f-tier').value = pin && TIERS.includes(pin.tier) ? pin.tier : '';
+  $('f-tier').value = pin && TIERS.includes(tierOf(pin.tier)) ? tierOf(pin.tier) : '';
   $('f-effort').value = pin && EFFORTS.includes(pin.effort) ? pin.effort : '';
   $('f-due').value = c && c.due ? c.due : '';
   $('f-note').value = c && c.note ? c.note : '';
@@ -1287,7 +1322,7 @@ async function moveCard(id, lane) {
   if (!db || busy.has(id)) return;
   busy.add(id);
   try { await db.collection('cards').doc(id).update({ lane }); }
-  catch (e) { setStatus('상태를 바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
+  catch (e) { setStatus(tr('Could not change the status. Try again shortly.')); }
   busy.delete(id);
   render();
 }
@@ -1297,9 +1332,9 @@ async function decideCard(id) {
   /* 그림별 의견은 결정 글에 합쳐 저장·전달한다. 결정 글이 비어도 의견이 있으면 보낸다 */
   const text = withImageNotes((drafts[id] || '').trim(), c0 ? reviewImages(c0) : [], c0 && c0.imageNotes);
   if (!text) {
-    setStatus('결정 내용을 먼저 적어 주세요.');
+    setStatus(tr('Write the decision first.'));
     const t = detailId === id ? document.getElementById('mdec-' + id) : null;
-    if (t) { t.placeholder = '결정 내용을 먼저 적어 주세요.'; t.focus(); } else focusCard(id);
+    if (t) { t.placeholder = tr('Write the decision first.'); t.focus(); } else focusCard(id);
     return;
   }
   /* 우편함이 없으면 붙여 넣을 요청을 클릭 처리 안에서 먼저 복사해 둔다(저장을 기다린 뒤에는 복사가 막힐 수 있다) */
@@ -1313,26 +1348,27 @@ async function decideCard(id) {
     delete drafts[id];
     delete picks[id];
     saved = true;
-  } catch (e) { setStatus('결정을 저장하지 못했습니다. 적은 내용은 그대로 남아 있으니 잠시 뒤 다시 눌러 주세요.'); }
+  } catch (e) { setStatus(tr('Could not save the decision. Your text is still there; press again shortly.')); }
   busy.delete(id);
   render();
   if (saved) await sendDecision(id, text, true, pre);
 }
 /* 결정을 총괄 세션에 전달: "맡기기"와 같은 우편함(post_to_inbox)에 넣는다. 우편함이 없으면 요청을 복사한다. */
-const DECISION_HEAD = '보드 카드 결정을 처리해 줘.';
+const DECISION_HEAD = 'Process a board card decision.';
 function decisionRequest(c, text) {
   const w = waiters(c);
   return [
     DECISION_HEAD,
-    '- 프로젝트: ' + pid,
-    '- 보드: ' + boardUrl() + ' (ArtifactData 도구, 문서 cards/' + c.id + ')',
-    '- 카드: ' + c.title + ' (id ' + c.id + ')',
-    '- 결정일: ' + (c.decidedAt || today()),
-    c.note ? '- 카드 메모: ' + c.note : null,
-    w.length ? '- 이 결정을 기다리는 카드: ' + w.map((x) => x.title + ' (cards/' + x.id + ')').join(', ') : null,
-    '- 카드는 "진행 중"(결정 반영 중)으로 옮겨 두었다. 결정을 반영하고 확인한 뒤 완료(done)로 옮기고 보고한다. 반영 결과를 내가 직접 열어 봐야 판단할 수 있을 때만 내 확인 대기(verify)로 옮기고, note를 "확인할 것: "으로 시작해 볼 파일·화면과 판단할 것을 적는다.',
+    '- Project: ' + pid,
+    '- Card language: ' + CARD_LANG,
+    '- Board: ' + boardUrl() + ' (ArtifactData tool, doc cards/' + c.id + ')',
+    '- Card: ' + c.title + ' (id ' + c.id + ')',
+    '- Decided on: ' + (c.decidedAt || today()),
+    c.note ? '- Card note: ' + c.note : null,
+    w.length ? '- Cards waiting on this decision: ' + w.map((x) => x.title + ' (cards/' + x.id + ')').join(', ') : null,
+    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. Move it to verify (Awaiting my check) only when I must open the result myself to judge it, and start note with "To check: " naming the files or screens and what to judge.',
     '',
-    '--- 사용자 결정 원문 ---',
+    '--- User decision (verbatim) ---',
     text
   ].filter((x) => x != null).join('\n');
 }
@@ -1341,23 +1377,23 @@ async function sendDecision(id, text, fromSave, pre) {
   if (!c || !text) return;
   const req = decisionRequest(c, text);
   const copied = pre || copyText(req);
-  const lead = fromSave ? '결정을 저장하고 진행 중으로 옮겼습니다. ' : '';
+  const lead = fromSave ? tr('Decision saved and card moved to In progress. ') : '';
   const pasteMsg = (ok) => ok
-    ? '총괄 세션에 보낼 요청을 복사했습니다. "' + orch().name + '" 세션에 붙여 넣고 보내 주세요.'
-    : '우편함이 연결되지 않아 총괄 세션에 아직 전달되지 않았습니다. 보드를 Claude 데스크톱 앱에서 열고 카드 상세의 "총괄 세션에 결정 전달"을 눌러 주세요.';
+    ? tr('Copied the request for the main session. Paste it into the "') + orch().name + tr('" session and send it.')
+    : tr('The inbox is not connected, so the main session has not received it yet. Open the board in the Claude desktop app and press "Send decision to main session" in the card details.');
   if (!mcp || !inboxOK) { toast(lead + pasteMsg(await copied)); return; }
   busy.add(id); render();
   try {
     const r = await mcp.callTool(HOST, 'post_to_inbox', { cardId: id, request: req, project: pid });
     const at = (r && r.structuredContent && r.structuredContent.at) || new Date().toISOString();
     try { await db.collection('cards').doc(id).update({ decisionQueuedAt: at }); } catch (e) {}
-    toast(lead + '"' + orch().name + '" 세션 우편함에 결정을 넣었습니다. 그 세션이 대기 중이면 곧 깨어나 반영합니다.');
+    toast(lead + '"' + orch().name + tr('" session inbox got the decision. If that session is idle, it wakes up shortly and applies it.'));
   } catch (e) {
     const code = e && e.code;
     if (code === 'server_not_connected') inboxOK = false;
-    const why = code === 'cancelled' ? '우편함 넣기를 취소했습니다. '
-      : (code === 'not_in_manifest' || code === 'approval_required') ? '이 보드에서 우편함 쓰기가 허용되지 않았습니다. '
-      : '우편함에 넣지 못했습니다. ';
+    const why = code === 'cancelled' ? tr('Inbox delivery cancelled. ')
+      : (code === 'not_in_manifest' || code === 'approval_required') ? tr('This board is not allowed to write to the inbox. ')
+      : tr('Could not deliver to the inbox. ');
     toast(lead + why + pasteMsg(await copied));
   }
   busy.delete(id); render();
@@ -1365,16 +1401,20 @@ async function sendDecision(id, text, fromSave, pre) {
 async function removeCard(id) {
   if (!db) return;
   try { await db.collection('cards').doc(id).delete(); confirmId = null; }
-  catch (e) { setStatus('삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
+  catch (e) { setStatus(tr('Could not delete. Try again shortly.')); }
   render();
 }
 
 /* 프로젝트: 고른 프로젝트의 카드·세션만 남긴다. 고른 값은 이 브라우저에만 기억한다 */
+/* 고른 적이 없는 기기(휴대폰 등)에서는 가나다순 첫 프로젝트가 아니라 진행 중 카드가 가장 많은 프로젝트를 연다.
+   카드가 늦게 와도 다시 고르도록, 사용자가 직접 고르기 전까지는 매번 다시 계산한다 */
+let pickedByUser = false;
 function applyProject() {
-  if (!proj()) {
+  if (!pickedByUser) {
     let saved = null;
     try { saved = localStorage.getItem('board.project'); } catch (e) {}
-    pid = (projects.find((p) => p.id === saved) || projects[0] || { id: null }).id;
+    const live = (id) => allCards.filter((c) => c.project === id && c.lane !== 'done').length;
+    pid = (projects.find((p) => p.id === saved) || projects.slice().sort((a, b) => live(b.id) - live(a.id))[0] || { id: null }).id;
   }
   goal = proj();
   cards = allCards.filter((c) => c.project === pid);
@@ -1383,7 +1423,7 @@ function applyProject() {
   render();
 }
 function pickProject(id) {
-  pid = id;
+  pid = id; pickedByUser = true;
   try { localStorage.setItem('board.project', id); } catch (e) {}
   filter = 'all'; sessionFilter = null; confirmId = null;
   closeForm();
@@ -1399,13 +1439,13 @@ function renderProj() {
   s.value = pid || '';
   s.disabled = !projects.length;
   const p = proj(), o = orch();
-  $('porch').textContent = !p ? '' : o.id ? '총괄 세션 ' + o.name + (o.asOf ? ' (' + o.asOf + ' 기준)' : '') : '총괄 세션 없음';
+  $('porch').textContent = !p ? '' : o.id ? tr('Main session ') + o.name + (o.asOf ? ' (' + o.asOf + tr(')') : '') : tr('No main session');
   $('pset').hidden = !p || !canWrite;
   /* 총괄 지정 후보: 이 프로젝트 세션 문서 가운데 보관되지 않았고 id가 local_… 인 것 */
   const cand = p && canWrite ? sessions.filter((x) => x.state !== 'archived' && SID_RE.test(x.id) && x.id !== o.id) : [];
   const ps = $('porchsel');
   ps.hidden = !cand.length;
-  ps.replaceChildren(el('option', { value: '' }, '총괄 세션 바꾸기…'), ...cand.map((x) => el('option', { value: x.id }, x.title || x.name || x.id)));
+  ps.replaceChildren(el('option', { value: '' }, tr('Change main session…')), ...cand.map((x) => el('option', { value: x.id }, x.title || x.name || x.id)));
   ps.disabled = opening.has('designate');
   $('popen').hidden = !p || !hostOK;
   $('popen').disabled = opening.has('orch');
@@ -1414,31 +1454,44 @@ function renderProj() {
   const a = p && p.audit;
   $('paudit').hidden = !p || !canWrite;
   $('paudit').disabled = opening.has('audit');
-  $('pauditat').textContent = a && a.at ? '마지막 점검 ' + String(a.at).slice(0, 10) + (a.text ? ' · ' + a.text : '') : '';
+  $('preload').hidden = !p || !canWrite;
+  $('preload').disabled = opening.has('reload');
+  $('pauditat').textContent = a && a.at ? tr('Last audit ') + String(a.at).slice(0, 10) + (a.text ? ' · ' + a.text : '') : '';
 }
 /* 카드 전체 점검: 맡기기와 같은 우편함으로 총괄 세션에 요청한다. 결과는 총괄 세션이 projects/<id>.audit에 적는다 */
 async function auditAll() {
   if (!pid || opening.has('audit')) return;
   const req = [
-    '보드 카드 전체를 점검해 줘.',
-    '- 프로젝트: ' + pid,
-    '- 보드: ' + boardUrl() + ' (ArtifactData 도구, cards 가운데 project가 ' + pid + '인 것)',
-    '- 세션을 새로 시작하거나 새 일을 이어 맡기지 않는다. 일이 필요한 카드는 decide로 옮겨 묻는다.'
+    'Audit all board cards.',
+    '- Project: ' + pid,
+    '- Card language: ' + CARD_LANG,
+    '- Board: ' + boardUrl() + ' (ArtifactData tool, cards whose project is ' + pid + ')',
+    '- Do not start sessions or hand off new work. Move cards that need work to decide and ask.'
   ].join('\n');
+  await askOrch('audit', req, tr('Audit request'), tr('"Last audit" on this line updates when it finishes.'));
+}
+/* 새 규칙 적용: 이미 켜진 총괄 세션은 스킬을 부를 때 읽은 규칙을 그대로 쓰므로, 우편함으로 다시 읽게 한다 */
+async function reloadRules() {
+  if (!pid || opening.has('reload')) return;
+  await askOrch('reload', ['Have the main session reread the skill rules.', '- Project: ' + pid].join('\n'),
+    tr('Rule reload request'), tr('If that session is idle, it re-reads the rules shortly.'));
+}
+/* 카드에 묶이지 않은 요청을 총괄 세션 우편함에 넣고, 안 되면 복사해 붙여 넣게 한다 */
+async function askOrch(key, req, what, after) {
   const copied = copyText(req);
   const pasteMsg = (ok) => ok
-    ? '점검 요청을 복사했습니다. "' + orch().name + '" 세션에 붙여 넣고 보내 주세요.'
-    : '자동 복사가 막혀 있습니다. 보드를 Claude 데스크톱 앱에서 열어 다시 눌러 주세요.';
+    ? what + tr(' copied. Paste it into the "') + orch().name + tr('" session and send it.')
+    : tr('Automatic copy is blocked. Open the board in the Claude desktop app and press again.');
   if (!mcp || !inboxOK) { toast(pasteMsg(await copied)); return; }
-  opening.add('audit'); render();
+  opening.add(key); render();
   try {
-    await mcp.callTool(HOST, 'post_to_inbox', { cardId: 'audit', request: req, project: pid });
-    toast('"' + orch().name + '" 세션 우편함에 점검 요청을 넣었습니다. 끝나면 이 줄에 "마지막 점검"이 바뀝니다.');
+    await mcp.callTool(HOST, 'post_to_inbox', { cardId: key, request: req, project: pid });
+    toast('"' + orch().name + tr('" session inbox: ') + what + tr(' delivered. ') + after);
   } catch (e) {
     if (e && e.code === 'server_not_connected') inboxOK = false;
-    toast('우편함에 넣지 못했습니다. ' + pasteMsg(await copied));
+    toast(tr('Could not deliver to the inbox. ') + pasteMsg(await copied));
   }
-  opening.delete('audit'); render();
+  opening.delete(key); render();
 }
 /* 담당 세션 열기: 로그인처럼 앱의 세션 화면에서 직접 해야 하는 단계를 위해 보드에서 그 세션으로 바로 간다.
    카드의 session 이름으로 sessions 문서(id가 local_…)를 찾고, 없으면(서브에이전트로 실행한 카드) 총괄 세션을 연다 */
@@ -1450,17 +1503,17 @@ function sessionIdOf(c) {
 }
 function sessBtn(c) {
   if (!sessOK || !sessionIdOf(c) || (c.lane !== 'decide' && c.lane !== 'doing')) return null;
-  return el('button', { class: 'lnk go', type: 'button', title: '이 카드를 맡은 세션을 Claude 앱에서 엽니다. 로그인처럼 앱 화면에서 직접 해야 하는 일에 씁니다', onclick: () => openSession(c) }, '담당 세션 열기');
+  return el('button', { class: 'lnk go', type: 'button', title: tr('Opens the session handling this card in the Claude app. Use it for things you must do on screen, like signing in'), onclick: () => openSession(c) }, tr('Open handling session'));
 }
 async function openSession(c) {
   const sid = sessionIdOf(c);
   if (!mcp || !sessOK || !sid) return;
   try {
     await mcp.callTool(HOST, 'open_session_in_claude_app', { cardId: c.id, sessionId: sid });
-    toast('담당 세션을 열었습니다. 거기서 할 일을 마친 뒤 보드로 돌아와 결정을 눌러 주세요.');
+    toast(tr('Opened the handling session. Finish there, then come back and press the decision.'));
   } catch (e) {
     if (e && e.code === 'server_not_connected') sessOK = false;
-    toast('담당 세션을 열지 못했습니다. ' + ((e && e.message) || 'Claude 데스크톱 앱에서 보드를 열어 다시 눌러 주세요.'));
+    toast(tr('Could not open the handling session. ') + ((e && e.message) || tr('Open the board in the Claude desktop app and press again.')));
     render();
   }
 }
@@ -1475,7 +1528,7 @@ async function designateOrchestrator(sid) {
   try {
     await db.collection('projects').doc(pid).update({ orchestrator: { name, id: sid, asOf: today(), by: 'user' } });
   } catch (e) {
-    toast('총괄 세션을 바꾸지 못했습니다. 잠시 뒤 다시 골라 주세요.');
+    toast(tr('Could not change the main session. Pick again shortly.'));
     opening.delete('designate'); render(); return;
   }
   let opened = false;
@@ -1483,8 +1536,8 @@ async function designateOrchestrator(sid) {
     try { await mcp.callTool(HOST, 'open_session_in_claude_app', { cardId: 'orchestrator', sessionId: sid }); opened = true; }
     catch (e) { if (e && e.code === 'server_not_connected') sessOK = false; }
   }
-  toast('"' + name + '"을 총괄 세션으로 정했습니다. ' + (opened ? '열린 세션에' : 'Claude 앱에서 그 세션을 열어') +
-    (await copied ? ' /set-orchestration을 붙여 넣고(복사해 두었습니다)' : ' /set-orchestration을 입력해') + ' 보내면 우편함을 이어받습니다.');
+  toast('"' + name + tr('" is now the main session. ') + (opened ? tr('In the opened session,') : tr('Open that session in the Claude app,')) +
+    (await copied ? tr(' paste /set-orchestration (already copied)') : tr(' type /set-orchestration')) + tr(' and send it to take over the inbox.'));
   opening.delete('designate'); render();
 }
 /* 프로젝트 폴더에 지시문이 채워진 새 세션을 연다: 총괄 세션 열기, 스킬 업데이트 */
@@ -1496,23 +1549,24 @@ async function openWithPrompt(key, cardId, prompt, okMsg, failMsg) {
     toast(okMsg);
   } catch (e) {
     if (e && e.code === 'server_not_connected') hostOK = false;
-    toast(failMsg + ' ' + ((e && e.message) || 'Claude 데스크톱 앱에서 보드를 열어 다시 눌러 주세요.'));
+    toast(failMsg + ' ' + ((e && e.message) || tr('Open the board in the Claude desktop app and press again.')));
   }
   opening.delete(key); render();
 }
 const openOrchestrator = () => openWithPrompt('orch', 'orchestrator', '/set-orchestration',
-  'Claude 앱에 새 세션을 열었습니다. 보내기를 누르면 그 세션이 이 프로젝트의 총괄 세션이 됩니다.', '총괄 세션을 열지 못했습니다.');
+  tr('Opened a new session in the Claude app. Press Send and it becomes this project\'s main session.'), tr('Could not open the main session.'));
 const openSkillUpdate = () => openWithPrompt('update', 'skill-update', '/set-orchestration update',
-  'Claude 앱에 새 세션을 열었습니다. 보내기를 누르면 스킬을 새 판으로 받습니다.', '업데이트 세션을 열지 못했습니다.');
+  tr('Opened a new session in the Claude app. Press Send to install the latest skill.'), tr('Could not open the update session.'));
 /* 프로젝트 설정: 맡기기 창(#hov)을 같이 쓴다. 적힌 필드만 update로 바꿔 다른 필드(orchestrator, folder 등)는 그대로 둔다 */
-const routingText = (r) => (Array.isArray(r) ? r.filter((x) => x && x.when).map((x) => [x.when, x.tier, x.effort].filter(Boolean).join(' | ')).join('\n') : '');
+const routingText = (r) => (Array.isArray(r) ? r.filter((x) => x && x.when).map((x) => [x.when, tierOf(x.tier), x.effort].filter(Boolean).join(' | ')).join('\n') : '');
 function parseRouting(text) {
   const out = [];
   for (const [i, line] of text.split('\n').entries()) {
     if (!line.trim()) continue;
     const a = line.split('|').map((x) => x.trim());
+    a[1] = tierOf(a[1]);
     if (!a[0] || !TIERS.includes(a[1]) || (a[2] && !EFFORTS.includes(a[2])))
-      throw new Error('라우팅 규칙 ' + (i + 1) + '번째 줄을 읽지 못했습니다. "행동 | 상·중·하 | effort" 형식으로 적어 주세요(effort는 ' + EFFORTS.join('·') + ' 또는 비움).');
+      throw new Error(tr('Routing rule line ') + (i + 1) + tr(' could not be read. Use the form "action | top·mid·low | effort" (effort is ') + EFFORTS.join('·') + tr(' or blank).'));
     out.push({ when: a[0], tier: a[1], effort: a[2] || '' });
   }
   return out;
@@ -1527,18 +1581,18 @@ function openSettings(opener) {
   const msg = el('span', { class: 'hint', role: 'status' });
   const csv = (id) => $(id).value.split(',').map((x) => x.trim()).filter(Boolean);
   const form = el('form', { class: 'panel', autocomplete: 'off' },
-    f('이름', inp('s-name', p.name)),
-    f('사이드바 그룹', inp('s-side', p.sidebarGroup)),
-    f('제출 목표일', inp('s-deadline', p.deadline, 'date')),
-    f('공식 마감', inp('s-official', p.official)),
-    f('목표', area('s-goal', p.goal), true),
-    f('끝의 기준', area('s-done', p.done), true),
-    f('묶음 (쉼표로 구분)', inp('s-groups', groups().join(', ')), true),
-    f('담당 (쉼표로 구분, 첫 번째가 나)', inp('s-owners', owners().join(', ')), true),
-    f('지시문 첫 줄', inp('s-opener', p.opener), true),
-    f('제약 (한 줄에 하나, 맡기는 지시문 끝에 붙는다)', area('s-cons', strs(p.constraints, []).join('\n')), true),
-    f('라우팅 규칙 (한 줄에 하나: 행동 | 등급 상·중·하 | effort). 스킬 공통 표보다 먼저 적용된다. 상으로 적어도 가장 비싼 모델은 진행 전에 다시 묻는다', area('s-routing', routingText(p.routing)), true),
-    el('div', { class: 'row wide' }, el('button', { class: 'btn', type: 'submit' }, '저장'), msg));
+    f(tr('Name'), inp('s-name', p.name)),
+    f(tr('Sidebar group'), inp('s-side', p.sidebarGroup)),
+    f(tr('Target date'), inp('s-deadline', p.deadline, 'date')),
+    f(tr('Official deadline'), inp('s-official', p.official)),
+    f(tr('Goal'), area('s-goal', p.goal), true),
+    f(tr('Done when'), area('s-done', p.done), true),
+    f(tr('Groups (comma-separated)'), inp('s-groups', groups().join(', ')), true),
+    f(tr('Owners (comma-separated, first is me)'), inp('s-owners', owners().join(', ')), true),
+    f(tr('Brief first line'), inp('s-opener', p.opener), true),
+    f(tr('Constraints (one per line, appended to briefs)'), area('s-cons', strs(p.constraints, []).join('\n')), true),
+    f(tr('Routing rules (one per line: action | tier top·mid·low | effort). Applied before the skill\'s shared table. Even with top, the priciest model asks again before proceeding'), area('s-routing', routingText(p.routing)), true),
+    el('div', { class: 'row wide' }, el('button', { class: 'btn', type: 'submit' }, tr('Save')), msg));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     let routing;
@@ -1550,15 +1604,15 @@ function openSettings(opener) {
       groups: csv('s-groups'), owners: csv('s-owners'), opener: $('s-opener').value.trim(),
       constraints: $('s-cons').value.split('\n').map((x) => x.trim()).filter(Boolean), routing
     };
-    msg.textContent = '저장하는 중입니다.';
-    try { await db.collection('projects').doc(p.id).update(data); closeHandoff(); toast('프로젝트 설정을 저장했습니다.'); }
-    catch (err) { msg.textContent = '저장하지 못했습니다. 권한이 없거나 연결이 불안정합니다.'; }
+    msg.textContent = tr('Saving.');
+    try { await db.collection('projects').doc(p.id).update(data); closeHandoff(); toast(tr('Project settings saved.')); }
+    catch (err) { msg.textContent = tr('Could not save. No permission or the connection is unstable.'); }
   });
   fill($('hdlg'),
     el('div', { class: 'hd' },
-      el('h2', { id: 'hdlg-h' }, '프로젝트 설정 · ' + (p.name || p.id)),
-      el('button', { class: 'x', type: 'button', onclick: closeHandoff }, '닫기')),
-    el('p', { class: 'nodet' }, 'id ' + p.id + ' · 폴더 ' + (p.folder || '미확인') + ' (폴더는 /set-orchestration이 등록한 값이라 여기서 바꾸지 않습니다)'),
+      el('h2', { id: 'hdlg-h' }, tr('Project settings · ') + (p.name || p.id)),
+      el('button', { class: 'x', type: 'button', onclick: closeHandoff }, tr('Close'))),
+    el('p', { class: 'nodet' }, 'id ' + p.id + tr(' · folder ') + (p.folder || tr('unknown')) + tr(' (set by /set-orchestration; not editable here)')),
     form);
   $('hov').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1585,6 +1639,13 @@ function boot() {
   $('porchsel').addEventListener('change', (e) => { const v = e.target.value; e.target.value = ''; if (v) designateOrchestrator(v); });
   $('pupdate').addEventListener('click', openSkillUpdate);
   $('paudit').addEventListener('click', auditAll);
+  $('preload').addEventListener('click', reloadRules);
+  /* 고를 수 있는 언어는 lang/index.json에 있다. 파일이 없으면 지금 언어만 보인다 */
+  const langs = getJSON('lang/index.json') || {};
+  if (!langs[LANG]) langs[LANG] = CARD_LANG;
+  fillSelect($('plang'), Object.keys(langs), (k) => k, (k) => langs[k]);
+  $('plang').value = LANG;
+  $('plang').addEventListener('change', (e) => { try { localStorage.setItem('board.lang', e.target.value); } catch (x) {} location.reload(); });
   $('mine-all').addEventListener('click', () => { mineAll = !mineAll; renderMine(); });
   $('reload').addEventListener('click', () => location.reload());
   $('addbtn').addEventListener('click', () => (formOpen ? closeForm() : openForm(null)));
@@ -1625,7 +1686,7 @@ function boot() {
       if (editingId) await db.collection('cards').doc(editingId).update(data);
       else await db.collection('cards').doc().set(data);
       closeForm(); setStatus('');
-    } catch (err) { setStatus('저장하지 못했습니다. 권한이 없거나 연결이 불안정합니다.'); }
+    } catch (err) { setStatus(tr('Could not save. No permission or the connection is unstable.')); }
     $('f-save').disabled = false;
   });
   render();
@@ -1634,18 +1695,18 @@ function boot() {
 
 async function connect() {
   const claude = window.claude;
-  if (!claude || !claude.use) { setStatus('이 화면에서는 저장소를 쓸 수 없습니다. 보드는 Claude 화면에서 열어 주세요.'); return; }
+  if (!claude || !claude.use) { setStatus(tr('Storage is unavailable here. Open the board inside Claude.')); return; }
   let user = null;
   try { db = await claude.use('db'); user = await claude.use('user'); } catch (e) { db = null; }
-  if (!db) { setStatus('저장소에 연결하지 못해 카드를 불러올 수 없습니다.'); render(); return; }
+  if (!db) { setStatus(tr('Could not connect to storage, so cards cannot load.')); render(); return; }
   try { if (user && user.can && user.can('data.write') === false) canWrite = false; } catch (e) {}
-  let slow = setTimeout(() => setStatus('아직 저장소에서 답이 없습니다. 연결을 기다리는 중입니다.'), 10000);
-  const done = () => { clearTimeout(slow); cardsLoaded = true; setStatus(canWrite ? '' : '보기 전용입니다.'); };
-  const fail = () => { clearTimeout(slow); setStatus('카드를 불러오지 못했습니다. 페이지를 다시 열어 주세요.'); };
+  let slow = setTimeout(() => setStatus(tr('No answer from storage yet. Waiting for the connection.')), 10000);
+  const done = () => { clearTimeout(slow); cardsLoaded = true; setStatus(canWrite ? '' : tr('View only.')); };
+  const fail = () => { clearTimeout(slow); setStatus(tr('Could not load cards. Reopen the page.')); };
   db.collection('cards').onSnapshot((snap) => {
     allCards = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.title && c.lane);
     if (!snap.metadata.fromCache) done(); else if (allCards.length) cardsLoaded = true;
-    $('loaded').textContent = '카드 ' + allCards.length + '장 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준' + (snap.metadata.fromCache ? ' (저장된 사본)' : '');
+    $('loaded').textContent = tr('Cards: {n} · {t}').replace('{n}', allCards.length).replace('{t}', new Date().toLocaleTimeString(LANG)) + (snap.metadata.fromCache ? tr(' (cached copy)') : '');
     applyProject();
   }, fail);
   db.collection('sessions').onSnapshot((snap) => {

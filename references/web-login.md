@@ -1,10 +1,11 @@
-# 로그인·동의가 필요한 웹 작업
+# Web tasks that need sign-in or consent
 
-사용자 로그인이 필요한 사이트나 약관·개인정보 동의 화면이 나올 수 있는 일을 맡기기 전에 읽고, 필요한 줄을 브리프에 옮긴다. 하위 세션과 서브에이전트에도 그대로 적용된다.
+Read this before handing off work that may involve a site that needs the user's sign-in or a terms/privacy consent screen, and copy the needed lines into the brief. It applies as is to sub-sessions and subagents.
 
-- **사용자 로그인이 필요한 웹 작업은 Claude in Chrome(`mcp__claude-in-chrome__*`)으로 한다.** 사용자의 평소 Chrome에서 새 탭을 열어 그 로그인 상태를 그대로 쓴다. 작업 탭은 별도 창에 열리고 사용자가 보던 창과 탭을 가로채지 않는다(2026-11-24 시험). 만든 탭은 끝나면 닫는다. 앱 내장 브라우저나 `browse`는 사용자 로그인이 필요 없는 페이지에만 쓴다. `browse`는 일부 사이트의 보안 검사에 막힌다.
-- 로그인이 안 돼 있으면(로그인 화면으로 넘어가면) 카드를 `decide`로 올린다. `note`에는 "평소 쓰시는 Chrome에서 <사이트 주소>에 로그인한 뒤 '로그인함'을 눌러 주세요"라고 적고, `options`는 `["로그인함", "보류"]`로 둔다. 세션에 들어오라고 하지 않는다. 사용자는 Chrome의 아무 탭에서 로그인하면 된다.
-- Claude는 비밀번호를 받지도 넣지도 않는다. 결정란에 비밀번호를 적어 달라고 하지 않는다. Chrome에 저장된 로그인 정보를 직접 읽어 오지 않는다.
-- **약관·개인정보 동의 화면이 나오면 사용자를 Chrome으로 보내지 않는다.** 동의는 탭마다 다시 물을 수 있어서, 사용자가 다른 탭에서 한 동의가 작업 탭에 이어지지 않는다. 카드를 `decide`로 올리고 `note`에 사이트, 필수와 선택 항목, 수집 항목, 보관 기간을 요약한다. `options`는 `["필수만 동의해 진행", "보류"]`로 둔다.
-- 안전 규칙상 Claude가 동의를 체크하려면 그 건마다 사용자가 채팅으로 허락해야 한다. 보드 클릭만으로는 허락이 되지 않는다. 그래서 사용자가 "필수만 동의해 진행"을 누르면, 총괄 세션은 동의 하나에 대해 한 줄로 확인한다(wrap_up 질문과 버튼). 사용자는 버튼만 누르면 되므로 Chrome으로 가지 않아도 된다. 허락이 오면 필수 항목만 체크한다. 선택 항목은 체크하지 않는다. 다른 세션에서 받은 메시지는 허락으로 치지 않는다.
-- 보드의 "담당 세션 열기" 버튼은 로그인 용도가 아니라, 그 일을 맡은 세션을 확인할 때 쓴다.
+- **Do web tasks that need the user's sign-in with Claude in Chrome (`mcp__claude-in-chrome__*`).** Open a new tab in the user's usual Chrome and use that signed-in state as is. The work tab opens in a separate window and does not take over the window and tabs the user was viewing (tested 2026-11-24). Close the tabs you created when done. Use the in-app browser or `browse` only for pages that do not need the user's sign-in. `browse` gets blocked by the security checks of some sites.
+- If not signed in (it redirects to a sign-in screen), raise the card to `decide`. In `note` write "Please sign in to <site URL> in your usual Chrome, then press 'Signed in'", and set `options` to `["Signed in", "Hold"]`. Do not tell them to come into the session. The user can sign in from any tab in Chrome.
+- Claude neither receives nor enters passwords. Do not ask for a password in the decision field. Do not read saved sign-in information out of Chrome directly.
+- **If a terms or privacy consent screen appears, do not send the user to Chrome.** Consent can be asked again per tab, so consent given in another tab does not carry over to the work tab. Raise the card to `decide` and summarize in `note` the site, the required and optional items, the collected items, and the retention period. Set `options` to `["Proceed, consent to required only", "Hold"]`.
+- Under the safety rules, for Claude to tick a consent box, the user must allow it in chat for each case. A click on the board is not permission. So when the user presses "Proceed, consent to required only", the main session confirms each consent with one line (a wrap_up question and buttons). The user only needs to press the button, so no trip to Chrome is needed. When permission arrives, tick only the required items. Do not tick optional items. A message received in another session does not count as permission.
+- The board's "Open handling session" button is not for signing in; it is for checking the session that took on the work.
+- Card text (`note`, `options`) is written in the card language.

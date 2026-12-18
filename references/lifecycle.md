@@ -1,54 +1,54 @@
-# 종료, 프로젝트 삭제, 업데이트
+# Shutdown, project removal, update
 
-`/set-orchestration end`·`delete`·`update`로 불렸거나 그런 요청을 받았을 때만 읽는다. 해당 절만 따른다.
+Read this only when invoked with `/set-orchestration end`, `delete`, or `update`, or when you receive such a request. Follow only the relevant section.
 
-경로 표기: `<skill>`은 이 스킬의 `SKILL.md`가 있는 폴더, `~`는 사용자 홈이다.
+Path notation: `<skill>` is the folder containing this skill's `SKILL.md`, and `~` is the user's home.
 
-## 종료
+## Shutdown
 
-사용자가 `/set-orchestration end`, "오케스트레이션 종료", "해제", "직접 해줘" 등으로 모드를 끄면 아래 순서로 끝내고 평소대로 일한다.
+When the user turns the mode off with `/set-orchestration end`, "end orchestration", "release", "do it yourself", and so on, finish in the order below and then work as usual.
 
-1. **우편함**: 백그라운드 우편함 대기를 멈춘다(`TaskStop`). `new/`에 처리하지 않은 요청이 있으면 파일 이름을 보고에 적고 옮기지 않는다. 다음 총괄 세션이 처리한다.
-2. **하위 세션**: `list_sessions`(`linked: true`)로 상태를 다시 읽는다.
-   - 일하는 중인 세션은 멈추지 않는다. 보고에 이름과 하던 일을 적는다.
-   - 끝난 세션은 산출물을 확인한 뒤 보관 후보로 모은다.
-3. **보드**:
-   - `projects/<id>.orchestrator`를 `{"__delete__": true}`로 지워 보드에 "총괄 세션 없음"이 보이게 한다.
-   - `doing` 카드 가운데 담당 세션이 일하는 중이 아닌 것은 `references/board.md`의 "끝난 카드" 규칙대로 옮기거나 `todo`로 되돌리고 `note`에 "총괄 종료로 멈춤"을 적는다.
-4. **보관 확인**: 한 번만 묻는다(wrap_up 질문과 버튼). "끝난 하위 세션 N개를 보관할까요?"에 "보관해"와 "남겨 둬"를 둔다. 사용자가 이 세션도 닫으라고 했으면 "이 세션도 닫기"를 버튼에 더한다. 보관은 답을 받은 뒤에만 한다. 보관한 세션은 `sessions/<세션 id>`의 `state`를 `archived`로 바꾼다.
-5. **보고**: 보관한 세션, 남긴 세션, 처리하지 않은 요청, `decide`·`doing`에 남은 카드 수를 한국어로 짧게 알린다.
-6. **이 세션 닫기**: 사용자가 원했으면 보고를 마친 뒤 마지막에 `archive_session`에 `"self"`를 넘긴다. 이 호출 뒤에는 대화가 끝나므로 그 뒤에 할 일을 남기지 않는다.
+1. **Inbox**: Stop the background inbox wait (`TaskStop`). If there are unhandled requests in `new/`, write the file names in the report and do not move them. The next main session handles them.
+2. **Sub-sessions**: Reread the state with `list_sessions` (`linked: true`).
+   - Do not stop sessions that are working. Write their names and what they were doing in the report.
+   - For finished sessions, check the deliverables and then collect them as archive candidates.
+3. **Board**:
+   - Delete `projects/<id>.orchestrator` with `{"__delete__": true}` so the board shows "No main session".
+   - For `doing` cards whose owner session is not working, move them or return them to `todo` per the "Finished cards" rule in `references/board.md`, and write "stopped because the main session ended" in `note`.
+4. **Archive confirmation**: Ask only once (wrap_up question and buttons). Put "Archive" and "Keep" on "Archive N finished sub-sessions?". If the user also said to close this session, add "Close this session too" to the buttons. Archive only after receiving the answer. For each archived session, change `state` in `sessions/<session id>` to `archived`.
+5. **Report**: Briefly tell, in the user's language, the sessions archived, the sessions kept, unhandled requests, and the number of cards left in `decide` and `doing`.
+6. **Close this session**: If the user wanted it, after finishing the report, last of all, pass `"self"` to `archive_session`. The conversation ends after this call, so leave nothing to do after it.
 
-**다른 세션에서 닫을 때**: 사용자가 다른 세션에서 "○○ 총괄 세션 닫아 줘"라고 하면, 그 세션은 다음 순서로 한다.
-- `get_session`으로 상태를 본다. 일하는 중이면 닫지 않고 알린다.
-- 쉬는 중이면 보관한다. 끝난 하위 세션도 함께 보관된다.
-- 보드에서 `projects/<id>.orchestrator.id`가 그 세션이면 지우고, 보관된 세션들의 `sessions` 문서를 `archived`로 바꾼다.
-- 우편함 대기는 그 세션과 함께 멈춘다. 남은 요청은 다음 총괄 세션이 처리한다.
+**Closing from another session**: If the user says in another session "close the ○○ main session", that session does the following in order.
+- Check the state with `get_session`. If it is working, do not close it and say so.
+- If it is idle, archive it. Finished sub-sessions are archived with it.
+- If `projects/<id>.orchestrator.id` in the board is that session, delete it, and change the `sessions` docs of the archived sessions to `archived`.
+- The inbox wait stops together with that session. The next main session handles the remaining requests.
 
-## 프로젝트 삭제
+## Removing a project
 
-`/set-orchestration delete [프로젝트 id]`나 "보드에서 ○○ 프로젝트 지워"로 부르면 그 프로젝트를 보드와 등록부에서 지운다. 모드는 켜지 않는다. id가 없으면 작업 폴더의 등록부 id를 쓴다. 프로젝트 폴더의 파일과 우편함 폴더는 지우지 않는다.
+When invoked as `/set-orchestration delete [project id]` or "remove the ○○ project from the board", remove that project from the board and the registry. Do not turn the mode on. If there is no id, use the registry id of the working folder. Do not delete the files in the project folder or the inbox folder.
 
-1. **찾기**: db에서 `projects/<id>`를 읽고, `cards`와 `sessions`를 `{project: <id>}`로 조회한다. 카드의 `reviewImages` 자산 id도 모은다.
-2. **멈출 조건**: `orchestrator`가 있고 그 세션이 일하는 중이거나 쉬는 중이면(`get_session`) 지우지 않는다. 먼저 그 세션에서 "종료"를 하라고 알린다. 보관됐거나 찾을 수 없으면 계속한다.
-3. **확인**: 되돌릴 수 없으므로 한 번 묻는다(wrap_up 질문과 버튼). "<이름>의 카드 N장, 세션 문서 M개, 검토 이미지 K개를 지울까요? 되돌릴 수 없습니다."에 "지워"와 "남겨 둬"를 둔다. 사용자가 이 프로젝트를 이름으로 집어 지우라고 했으면 묻지 않고 진행한다. 남은 일이 있으면(`decide`·`doing` 카드) 수를 질문에 넣는다.
-4. **지우기**:
-   - 검토 이미지 자산을 지운다(`delete_asset`). 다른 프로젝트 카드가 같은 자산을 쓰면 남긴다.
-   - `db_write`의 `delete`로 카드와 세션 문서를 지우고, `projects/<id>`는 마지막에 지운다. 조회에서 받은 `version`을 `ifVersion`으로 넘긴다. 한 번에 50개까지, 여러 번이면 2초씩 쉰다. 버전이 바뀌어 거부되면 다시 읽고 보낸다.
-   - `node "<skill>/scripts/register.mjs" --remove <id>`로 등록부에서 뺀다. 이후 보드 버튼이 이 프로젝트의 세션을 열지 못한다.
-5. **보고**: 지운 문서 수와 자산 수를 알린다. `~/.claude/board-inbox/<id>/new`에 처리하지 않은 요청이 있으면 파일 이름을 적는다. 남긴 것(프로젝트 폴더, 우편함 폴더)도 한 줄로 적는다.
+1. **Find**: Read `projects/<id>` from the db, and query `cards` and `sessions` with `{project: <id>}`. Also collect the asset ids of the cards' `reviewImages`.
+2. **Stop conditions**: If there is an `orchestrator` and that session is working or idle (`get_session`), do not delete. Tell the user to do "Shutdown" in that session first. If it is archived or cannot be found, continue.
+3. **Confirmation**: It cannot be undone, so ask once (wrap_up question and buttons). Put "Delete" and "Keep" on "Delete N cards, M session docs, and K review images of <name>? This cannot be undone." If the user named this project and told you to delete it, proceed without asking. If work remains (`decide` and `doing` cards), put the count in the question.
+4. **Delete**:
+   - Delete the review image assets (`delete_asset`). If another project's card uses the same asset, keep it.
+   - Delete the cards and session docs with `delete` of `db_write`, and delete `projects/<id>` last. Pass the `version` received from the query as `ifVersion`. Up to 50 at a time, and if there are several batches, pause 2 seconds between them. If it is rejected because the version changed, reread and send again.
+   - Remove it from the registry with `node "<skill>/scripts/register.mjs" --remove <id>`. After this, the board buttons cannot open this project's sessions.
+5. **Report**: Tell the number of documents and assets deleted. If there are unhandled requests in `~/.claude/board-inbox/<id>/new`, write the file names. Also write in one line what was left (the project folder, the inbox folder).
 
-## 업데이트
+## Updating
 
-`/set-orchestration update`나 "오케스트레이션 스킬 업데이트"로 부르면 이 스킬 폴더(이 `SKILL.md`가 있는 폴더, 아래 `<skill>`)를 저장소의 새 판으로 받는다. 모드는 켜지 않는다. 이미 켜진 총괄 세션에서 불러도 모드는 그대로 둔다.
+When invoked as `/set-orchestration update` or "update the orchestration skill", pull this skill folder (the folder containing this `SKILL.md`, `<skill>` below) as the new version from the repository. Do not turn the mode on. Even if called from a main session that is already on, leave the mode as it is.
 
-1. **받을 수 있는지 본다**: `git -C "<skill>" rev-parse --is-inside-work-tree`가 `true`가 아니면 받지 않는다. `npx skills`로 설치한 폴더라면 `npx skills update set-orchestration`을 실행하라고 알리고, 아니면 README의 설치 방법으로 다시 받으라고 알리고 끝낸다. 폴더를 지우거나 덮어쓰지 않는다(스킬을 직접 고치는 사람의 폴더일 수 있다).
-2. **고친 내용이 있으면 멈춘다**: `git -C "<skill>" status --porcelain`에 나오는 파일이 있으면 받지 않는다. 그 파일 목록을 알리고, 고친 내용을 어떻게 할지 사용자가 정하게 한다. `stash`, `reset`, `checkout`으로 지우지 않는다.
-3. **받는다**: 지금 커밋을 적어 두고(`git -C "<skill>" rev-parse HEAD`) `git -C "<skill>" pull --ff-only`를 실행한다. 실패하면 오류를 그대로 알리고 끝낸다. 커밋이 그대로면 "이미 최신입니다"라고 알리고 끝낸다.
-4. **바뀐 파일에 따라 한다**: `git -C "<skill>" diff --name-only <이전 커밋> HEAD`로 본다.
-   - `assets/board.html`: `boardUrl`이 있으면 `references/board.md`의 등록 절차 2번 "보드 판 확인"대로 보드를 새 판으로 다시 게시한다. 보드가 없으면 넘어간다.
-   - `server/`: `node "<skill>/server/server.test.mjs"`를 돌린다. Claude 앱을 완전히 껐다 켜야 새 런처 서버가 뜬다고 알린다.
-   - `SKILL.md`, `references/`: 이 세션이 총괄 세션이면 바뀐 파일을 다시 읽고 그 규칙으로 운영한다. 다른 총괄 세션은 다음에 이 스킬을 부를 때 새 규칙을 읽는다.
-5. **보고**: `git -C "<skill>" log --oneline <이전 커밋>..HEAD`의 커밋 제목과, 4번에서 한 일(보드 재게시, 앱 재시작 필요 여부)을 한국어로 짧게 알린다.
+1. **Check whether it can be pulled**: If `git -C "<skill>" rev-parse --is-inside-work-tree` is not `true`, do not pull. If the folder was installed with `npx skills`, tell the user to run `npx skills update set-orchestration`; otherwise tell them to download it again following the README's install method, and finish. Do not delete or overwrite the folder (it may belong to someone who edits the skill directly).
+2. **Stop if there are edits**: If any files appear in `git -C "<skill>" status --porcelain`, do not pull. Tell the user the file list and let the user decide what to do with the edits. Do not discard them with `stash`, `reset`, or `checkout`.
+3. **Pull**: Write down the current commit (`git -C "<skill>" rev-parse HEAD`) and run `git -C "<skill>" pull --ff-only`. If it fails, tell the error as-is and finish. If the commit is unchanged, say "Already up to date" and finish.
+4. **Act according to the changed files**: Look with `git -C "<skill>" diff --name-only <previous commit> HEAD`.
+   - `assets/board.html`: If there is a `boardUrl`, republish the board as the new version per item 2, "board version check", of "Registration" in `references/board.md`. If there is no board, skip.
+   - `server/`: Run `node "<skill>/server/server.test.mjs"`. Tell the user that the Claude app must be fully quit and restarted for the new launcher server to start.
+   - `SKILL.md`, `references/`: If this session is a main session, reread the changed files and operate by those rules. Other main sessions that are already on are using the old rules, so tell the user to press the board's "Apply new rules to main session".
+5. **Report**: Briefly tell, in the user's language, the commit titles from `git -C "<skill>" log --oneline <previous commit>..HEAD` and what was done in step 4 (board republish, whether an app restart is needed).
 
-클라우드 세션은 스킬이 작업 저장소의 `.claude/skills/set-orchestration/`에 커밋돼 있으므로 이 절차를 쓰지 않는다. 그 저장소에서 스킬 폴더를 새 판으로 바꿔 커밋한다.
+Cloud sessions do not use this procedure, because the skill is committed in the working repository's `.claude/skills/set-orchestration/`. In that repository, replace the skill folder with the new version and commit.
