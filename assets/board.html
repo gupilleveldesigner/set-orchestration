@@ -1,5 +1,5 @@
 <title>오케스트레이션 보드</title>
-<meta name="board-version" content="2026-12-14c">
+<meta name="board-version" content="2026-12-18">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -265,6 +265,7 @@ button { cursor: pointer; }
         <button class="btn ghost sm" id="paudit" type="button" hidden title="총괄 세션에 이 프로젝트의 카드 전체를 실제 상태와 맞춰 보라고 요청합니다. 세션을 새로 시작하거나 이어 맡기지는 않습니다">카드 전체 점검</button>
         <span id="pauditat" class="hint"></span>
         <span id="porch"></span>
+        <select id="porchsel" hidden aria-label="총괄 세션 지정" title="이 프로젝트의 세션 가운데 하나를 총괄 세션으로 정합니다"></select>
         <button class="btn ghost sm" id="popen" type="button" hidden title="이 프로젝트 폴더에 /set-orchestration이 채워진 새 세션을 엽니다">총괄 세션 열기</button>
         <button class="btn ghost sm" id="pupdate" type="button" hidden title="이 프로젝트 폴더에 /set-orchestration update가 채워진 새 세션을 엽니다. 보내면 스킬을 새 판으로 받고, 보드가 바뀌었으면 보드도 다시 게시합니다">스킬 업데이트</button>
       </div>
@@ -1400,6 +1401,12 @@ function renderProj() {
   const p = proj(), o = orch();
   $('porch').textContent = !p ? '' : o.id ? '총괄 세션 ' + o.name + (o.asOf ? ' (' + o.asOf + ' 기준)' : '') : '총괄 세션 없음';
   $('pset').hidden = !p || !canWrite;
+  /* 총괄 지정 후보: 이 프로젝트 세션 문서 가운데 보관되지 않았고 id가 local_… 인 것 */
+  const cand = p && canWrite ? sessions.filter((x) => x.state !== 'archived' && SID_RE.test(x.id) && x.id !== o.id) : [];
+  const ps = $('porchsel');
+  ps.hidden = !cand.length;
+  ps.replaceChildren(el('option', { value: '' }, '총괄 세션 바꾸기…'), ...cand.map((x) => el('option', { value: x.id }, x.title || x.name || x.id)));
+  ps.disabled = opening.has('designate');
   $('popen').hidden = !p || !hostOK;
   $('popen').disabled = opening.has('orch');
   $('pupdate').hidden = !p || !hostOK;
@@ -1456,6 +1463,29 @@ async function openSession(c) {
     toast('담당 세션을 열지 못했습니다. ' + ((e && e.message) || 'Claude 데스크톱 앱에서 보드를 열어 다시 눌러 주세요.'));
     render();
   }
+}
+/* 총괄 세션 지정: projects/<id>.orchestrator를 고른 세션으로 바꾸고, 그 세션을 열어 /set-orchestration을 붙여 넣게 한다.
+   예전 총괄 세션은 다음에 우편함으로 깨어날 때 이 값을 보고 우편함 처리를 멈춘다(references/board.md "우편함 처리" 2번) */
+async function designateOrchestrator(sid) {
+  const s = sessions.find((x) => x.id === sid);
+  if (!db || !pid || !s || opening.has('designate')) return;
+  const name = s.title || s.name || sid;
+  const copied = copyText('/set-orchestration');
+  opening.add('designate'); render();
+  try {
+    await db.collection('projects').doc(pid).update({ orchestrator: { name, id: sid, asOf: today(), by: 'user' } });
+  } catch (e) {
+    toast('총괄 세션을 바꾸지 못했습니다. 잠시 뒤 다시 골라 주세요.');
+    opening.delete('designate'); render(); return;
+  }
+  let opened = false;
+  if (mcp && sessOK) {
+    try { await mcp.callTool(HOST, 'open_session_in_claude_app', { cardId: 'orchestrator', sessionId: sid }); opened = true; }
+    catch (e) { if (e && e.code === 'server_not_connected') sessOK = false; }
+  }
+  toast('"' + name + '"을 총괄 세션으로 정했습니다. ' + (opened ? '열린 세션에' : 'Claude 앱에서 그 세션을 열어') +
+    (await copied ? ' /set-orchestration을 붙여 넣고(복사해 두었습니다)' : ' /set-orchestration을 입력해') + ' 보내면 우편함을 이어받습니다.');
+  opening.delete('designate'); render();
 }
 /* 프로젝트 폴더에 지시문이 채워진 새 세션을 연다: 총괄 세션 열기, 스킬 업데이트 */
 async function openWithPrompt(key, cardId, prompt, okMsg, failMsg) {
@@ -1552,6 +1582,7 @@ function boot() {
   $('psel').addEventListener('change', (e) => pickProject(e.target.value));
   $('pset').addEventListener('click', (e) => openSettings(e.currentTarget));
   $('popen').addEventListener('click', openOrchestrator);
+  $('porchsel').addEventListener('change', (e) => { const v = e.target.value; e.target.value = ''; if (v) designateOrchestrator(v); });
   $('pupdate').addEventListener('click', openSkillUpdate);
   $('paudit').addEventListener('click', auditAll);
   $('mine-all').addEventListener('click', () => { mineAll = !mineAll; renderMine(); });
