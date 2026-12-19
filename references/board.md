@@ -34,7 +34,7 @@ When the launcher server gets a `project` argument, it looks up the folder in th
 
 Run this procedure every time `/set-orchestration` is invoked, or run only this procedure with `set-orchestration register`. Running it any number of times gives the same result.
 
-1. **Skip condition**: If the working folder is a temporary folder the app made for the session (the path contains `scratch-workspaces`, or the app shows "No folder"), do not register. Say in one line that you are proceeding without a board. If the user asks to register the temporary folder anyway, register it with `--id <id>` (tell them that deleting that session removes the folder and breaks the project).
+1. **Skip condition**: If the working folder is a temporary folder the app made for the session (the path contains `scratch-workspaces`, or the app shows "No folder"), do not register. Say in one line that there is no board because this session has no project folder, and that opening the session in a project folder and invoking again (or saying "register anyway") brings up the board. If the user asks to register the temporary folder anyway, register it with `--id <id>` (tell them that deleting that session removes the folder and breaks the project).
 2. **Registry**: Run `node "<skill>/scripts/register.mjs" "<absolute path of the working folder>"`. Use `id`, `inbox`, `boardUrl`, `created` from the result JSON.
    - If it ends with the error that it could not create an id (for example when the folder name is only Korean characters), ask the user once for an English id and run it again with `--id <id>`.
    - If it ends with the error that it could not read the registry, do not overwrite it. Tell the user and proceed without a board.
