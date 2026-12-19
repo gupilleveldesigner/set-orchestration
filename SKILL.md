@@ -62,7 +62,7 @@ Treat the calling skill's steps as "work to hand off". If the two skills' rules 
 - **Usable only in the Code tab of the Claude desktop app.** It needs the sub-session management tools `mcp__ccd_session__start_session` and `mcp__ccd_session_mgmt__list_sessions`, `get_session`, `stop_session`, `archive_session`, `unarchive_session`, plus `SendMessage`. The terminal CLI, IDE extensions (VS Code, JetBrains), and the claude.ai web app do not have these tools.
 - Tool names may change with the app version. If a name differs, find the tool with the same role and use it. If you are not sure it is the right tool, ask the user.
 - Usage depends on the size of the work. Each session pays a fixed cost to read the system prompt and tool definitions anew, plus the cost of re-reading the same files to verify. So many small tasks cost more than one session. Long, large tasks keep each session's context small, so they cost about the same or less. When several sessions run at once, consumption per hour rises and you hit the usage limit sooner.
-- The board is optional. If any of the board, the board db, or the launcher server cannot be reached, tell the user once and turn the mode on without the board.
+- Registering and opening the board are part of turning the mode on: do them even if the user did not mention the board. Only if the board, the board db, or the launcher server cannot be reached, tell the user once and turn the mode on without the board.
 
 ## Core rules
 
@@ -80,7 +80,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 3. **State recovery**: Check linked sub-sessions with `mcp__ccd_session_mgmt__list_sessions` `{"linked": true}`. The result also includes the session that started this one, so count as sub-sessions only those whose `startedBy` is this session's id (check by passing `"self"` to `get_session`). If the board is connected, also read this project's `sessions` and the cards whose `lane` is `doing`, and pick up the work handed off before the app was restarted.
 4. **Inbox**: Set up the wait as in item 1 of "Inbox handling" in `references/board.md`. If requests have piled up, handle them first.
 5. **Routing prep**: Read `references/routing.md` and map the tiers (top, mid, low) to this environment's models. Check the limits with `get_usage`.
-6. **Declaration**: Show the status table from the report format below ("No linked sub-sessions" if there are none), then write one line, "From now on this session runs as an orchestration session.", plus the tier mapping and the board address.
+6. **Declaration**: Show the status table from the report format below ("No linked sub-sessions" if there are none), then write one line, "From now on this session runs as an orchestration session.", plus the tier mapping and the board address as a link. Then open the board in the app without being asked: change `https://` at the start of `boardUrl` to `claude://` and open that link with the OS (Windows: `cmd //c start "" "<link>"` in Bash; macOS: `open "<link>"`). Opening the link has no output; do not wait for or check the result.
 
 ## Operating notes
 
@@ -134,7 +134,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 
 ### What this session may do itself
 - Checking session state (`list_sessions`, `get_session`, `get_usage`), verifying deliverables by reading them, writing memory files, appending to the work log.
-- Board registration (`scripts/register.mjs`), waiting on the inbox and moving request files, writing cards, sessions, and project docs to the board db (tool names are in "Tool names" in `references/board.md`).
+- Board registration (`scripts/register.mjs`), opening the board link, waiting on the inbox and moving request files, writing cards, sessions, and project docs to the board db (tool names are in "Tool names" in `references/board.md`).
 - Hand off all other file edits, command execution, and research to sub-sessions. Once the orchestrator starts doing hands-on work itself, the roles of distributing and verifying blur.
 
 ### Hard-to-reverse external actions
