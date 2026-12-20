@@ -63,6 +63,8 @@ Higher wins.
 
 If the raise is refused, still send the brief and write "not raised: <reason>" on its row in the status table. The permission for the most expensive family ("Top tier needs permission") still applies.
 
+This does not break a rule against changing a live session's model: that rule protects a long context's cache, and the waiting session has no context yet, so no cache is lost.
+
 ## Top tier needs permission
 
 This section applies when the top tier is the most expensive family you can choose (currently Fable). If top is a cheaper model, the top tier also proceeds without asking. However, handing new work to a Fable session that is already running follows this section regardless of the main session's model.
