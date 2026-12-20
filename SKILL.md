@@ -110,7 +110,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 ### Model and effort
 - Before starting a session, decide the tier and effort with `references/routing.md`. Precedence is card pin > project rule > the calling skill's rule > common table.
 - `model` and `effort` take effect only with `context: "fresh"`. Start work to be lowered as fresh and write the brief to stand alone. `fork` uses this session's model as-is. Also do not use `subagent_type: "fork"` when handing off to an `Agent` subagent. It inherits the whole conversation and ignores the tier setting.
-- Do not choose a model more expensive than this session on your own; ask the user.
+- If the tier needs a model above this session (for example this session was lowered after the mode was turned on), start the session, raise its model, then send the brief, as in "Starting above the main session" in `references/routing.md`. Do not ask the user for this.
 - If the top tier is the most expensive family (currently Fable), start a top-tier session or hand it new work only when the user explicitly said to proceed with that work. The same goes for independent verification and escalation the main session adds on its own. Without an explicit go-ahead, ask once and wait. Mid and low are not asked.
 - If a lowered session fails verification once, do not have it redo the work at the same tier. Ask the user whether to raise it to top.
 

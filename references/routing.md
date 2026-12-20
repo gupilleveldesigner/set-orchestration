@@ -7,7 +7,7 @@ These are the rules for deciding which model and effort to hand a sub-session of
 | When | Tool | Limit |
 |---|---|---|
 | When starting a session | `model`, `effort` of `start_session` | Take effect only with `context: "fresh"`. `model` accepts only the same family as the main session or a cheaper one; `effort` accepts only the main session's level or lower |
-| After starting | `set_session_model`, `set_session_effort` | Apply from the next turn. If the value is more expensive than the main session, the app asks the user |
+| After starting | `set_session_model`, `set_session_effort` | Apply from the next turn. If the value is more expensive than the main session, the app asks the user. This is how a session runs above the main session ("Starting above the main session") |
 
 `context: "fork"` uses the main session's model and effort as-is. So start work to be lowered as fresh, and write the brief so the work can be done from the brief alone.
 
@@ -17,13 +17,13 @@ Model ids are not written here. The models available differ by plan and app vers
 
 Stored tier values are `top`, `mid`, `low`; older boards may have stored `상`, `중`, `하`, which mean the same.
 
-- **top**: The same model as the main session. Do not specify `model`.
-- **mid**: A family one step cheaper than the main session.
+- **top**: The model the main session had when the mode was turned on. Lowering the main session later does not lower top. While the main session is at top, do not specify `model`.
+- **mid**: A family one step cheaper than top.
 - **low**: The cheapest family you can choose.
 
 Once when turning the mode on, map the tiers to models and write it on the declaration line (for example "top = this session's model, mid = …, low = …").
 
-- Top is the `model` returned by passing `"self"` to `get_session`.
+- Top is the `model` returned by passing `"self"` to `get_session` when turning the mode on.
 - For mid and low, there is no way to check when turning the mode on. Use the model list written in the session environment notice, and write "provisional" on the declaration line.
 - After starting the first sub-session at that tier, check the actual value with `get_session`'s `model`. If it differs from the specified model (for example the app ignored it and it came up as top), fix the mapping and write the actual value in the status table.
 - If there is no model that fits mid or low, start that tier as top.
@@ -51,11 +51,21 @@ Higher wins.
 4. **Common table**.
 
 - Even if a project rule conflicts with the common table's "independent verification is top", follow the project rule. Write "lowered by project rule" on that session's row in the status table.
-- At any step, if a rule demands a model more expensive than the main session or a higher effort, do not apply it. Tell the user "This rule can be applied only by raising the main session's model" and start at top.
+- At any step, if the result needs a model or effort above the main session, start it as in "Starting above the main session".
+
+## Starting above the main session
+
+`start_session` ignores a `model` or `effort` above the main session. When the tier needs one (for example the main session was lowered after the mode was turned on), do not ask the user; do it in this order so the brief runs only on the raised model:
+
+1. Start the session `fresh` without `model` or `effort`. As `prompt` give only: "Your brief arrives in the next message. Do nothing until then and end this turn."
+2. Right away raise it with `set_session_model` (and `set_session_effort` if needed) to the tier's model. The app may ask the user to approve; that is the only prompt.
+3. Send the brief with `SendMessage` to its `local_...` id. It runs from that turn on the raised model.
+
+If the raise is refused, still send the brief and write "not raised: <reason>" on its row in the status table. The permission for the most expensive family ("Top tier needs permission") still applies.
 
 ## Top tier needs permission
 
-This section applies when the top tier is the most expensive family you can choose (currently Fable). If the main session is a cheaper model, the top tier also proceeds without asking. However, handing new work to a Fable session that is already running follows this section regardless of the main session's model.
+This section applies when the top tier is the most expensive family you can choose (currently Fable). If top is a cheaper model, the top tier also proceeds without asking. However, handing new work to a Fable session that is already running follows this section regardless of the main session's model.
 
 If the most expensive model is used for trivial work or work the main session continues by itself, tokens go out heavily. So a top-tier session is started only when the user explicitly said to proceed with that work. The same applies when handing new work to a top-tier session that is already running.
 
@@ -79,7 +89,7 @@ Mid and low proceed without asking.
 
 If a lowered session fails verification once, do not have it redo the work at the same tier. Raising to top also needs the permission above. Ask first, and if permitted, raise it in the order below.
 
-1. Raise the same session to top (the main session's model and effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session.
+1. Raise the same session to top (the top model and the main session's effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session.
 2. If `set_session_model` is missing or refused, or the work ran as a subagent, run it anew at the top tier and write the reason it failed in the brief.
 
 ## Usage
