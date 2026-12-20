@@ -265,6 +265,7 @@ button { cursor: pointer; }
         <button class="btn ghost sm" id="paudit" type="button" hidden title="Asks the main session to check every card in this project against its real state. It does not start or hand off any session">Audit all cards</button>
         <span id="pauditat" class="hint"></span>
         <button class="btn ghost sm" id="preload" type="button" hidden title="Press after editing or updating the skill. The running main session re-reads the skill rule files and works by the new rules">Apply new rules to main session</button>
+        <button class="btn ghost sm" id="prearm" type="button" hidden title="Press when board requests go unanswered. Opens the main session and copies a request that sets its inbox wait again">Set inbox wait again</button>
         <span id="porch"></span>
         <select id="porchsel" hidden aria-label="Choose main session" title="Makes one of this project's sessions the main session"></select>
         <button class="btn ghost sm" id="popen" type="button" hidden title="Opens a new session in this project folder with /set-orchestration filled in">Open main session</button>
@@ -1439,13 +1440,15 @@ function renderProj() {
   s.value = pid || '';
   s.disabled = !projects.length;
   const p = proj(), o = orch();
-  $('porch').textContent = !p ? '' : o.id ? tr('Main session ') + o.name + (o.asOf ? ' (' + o.asOf + tr(')') : '') : tr('No main session');
   $('pset').hidden = !p || !canWrite;
   /* 총괄 지정 후보: 이 프로젝트 세션 문서 가운데 보관되지 않았고 id가 local_… 인 것 */
   const cand = p && canWrite ? sessions.filter((x) => x.state !== 'archived' && SID_RE.test(x.id) && x.id !== o.id) : [];
+  const cur = o.id ? o.name + (o.asOf ? ' (' + o.asOf + tr(')') : '') : tr('No main session');
+  /* With switch candidates, the first option shows the current main session name */
+  $('porch').textContent = !p ? '' : cand.length || o.id ? tr('Main session ') + (cand.length ? '' : cur) : cur;
   const ps = $('porchsel');
   ps.hidden = !cand.length;
-  ps.replaceChildren(el('option', { value: '' }, tr('Change main session…')), ...cand.map((x) => el('option', { value: x.id }, x.title || x.name || x.id)));
+  ps.replaceChildren(el('option', { value: '' }, cur), ...cand.map((x) => el('option', { value: x.id }, x.title || x.name || x.id)));
   ps.disabled = opening.has('designate');
   $('popen').hidden = !p || !hostOK;
   $('popen').disabled = opening.has('orch');
@@ -1456,6 +1459,7 @@ function renderProj() {
   $('paudit').disabled = opening.has('audit');
   $('preload').hidden = !p || !canWrite;
   $('preload').disabled = opening.has('reload');
+  $('prearm').hidden = !p || !canWrite || !SID_RE.test(o.id || '');
   $('pauditat').textContent = a && a.at ? tr('Last audit ') + String(a.at).slice(0, 10) + (a.text ? ' · ' + a.text : '') : '';
 }
 /* 카드 전체 점검: 맡기기와 같은 우편함으로 총괄 세션에 요청한다. 결과는 총괄 세션이 projects/<id>.audit에 적는다 */
@@ -1475,6 +1479,18 @@ async function reloadRules() {
   if (!pid || opening.has('reload')) return;
   await askOrch('reload', ['Have the main session reread the skill rules.', '- Project: ' + pid].join('\n'),
     tr('Rule reload request'), tr('If that session is idle, it re-reads the rules shortly.'));
+}
+/* Set inbox wait again: a main session whose wait ended cannot be woken through the inbox, so copy a request and open that session */
+async function rearmWait() {
+  const sid = orch().id;
+  if (!pid || !SID_RE.test(sid || '')) return;
+  const copied = copyText('Set the board inbox wait again now (references/board.md "Inbox handling" step 7), then handle the requests waiting in new/.');
+  let opened = false;
+  if (mcp && sessOK) {
+    try { await mcp.callTool(HOST, 'open_session_in_claude_app', { cardId: 'rearm', sessionId: sid }); opened = true; }
+    catch (e) { if (e && e.code === 'server_not_connected') sessOK = false; }
+  }
+  toast((opened ? tr('Opened the main session. ') : tr('Open the main session in the Claude app. ')) + (await copied ? tr('Paste the copied request there and send it to set the inbox wait again.') : tr('Automatic copy is blocked. Ask it there to set the inbox wait again.')));
 }
 /* 카드에 묶이지 않은 요청을 총괄 세션 우편함에 넣고, 안 되면 복사해 붙여 넣게 한다 */
 async function askOrch(key, req, what, after) {
@@ -1640,6 +1656,7 @@ function boot() {
   $('pupdate').addEventListener('click', openSkillUpdate);
   $('paudit').addEventListener('click', auditAll);
   $('preload').addEventListener('click', reloadRules);
+  $('prearm').addEventListener('click', rearmWait);
   /* 고를 수 있는 언어는 lang/index.json에 있다. 파일이 없으면 지금 언어만 보인다 */
   const langs = getJSON('lang/index.json') || {};
   if (!langs[LANG]) langs[LANG] = CARD_LANG;

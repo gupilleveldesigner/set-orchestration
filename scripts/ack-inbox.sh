@@ -19,4 +19,6 @@ for n in "$@"; do
 done
 echo "--- Files left in new/"
 for f in "$D/new"/*.md; do [ -f "$f" ] && echo "${f##*/}"; done
+# The wait was once not set again after a request, and later board requests went unanswered for hours.
+echo "--- Next: set the wait again now (Bash, run_in_background: true): bash \"$(dirname "$0")/wait-inbox.sh\" \"$D\""
 exit $rc

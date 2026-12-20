@@ -223,7 +223,6 @@
  "Could not delete. Try again shortly.": "削除できませんでした。しばらくしてからもう一度お試しください。",
  "Main session ": "メインセッション ",
  "No main session": "メインセッションなし",
- "Change main session…": "メインセッションを変更…",
  "Last audit ": "最終点検 ",
  "Audit request": "点検依頼",
  "\"Last audit\" on this line updates when it finishes.": "終了すると、この行の「最終点検」が更新されます。",
@@ -282,5 +281,11 @@
  "Cards: {n} · {t}": "カード {n}枚 · {t} 時点",
  " could not be read. Use the form \"action | top·mid·low | effort\" (effort is ": " 行目を読み取れませんでした。「行動 | top·mid·low (上·中·下) | effort」の形式で入力してください (effort は ",
  "Routing rules (one per line: action | tier top·mid·low | effort). Applied before the skill's shared table. Even with top, the priciest model asks again before proceeding": "ルーティング規則 (1行に1つ: 行動 | 等級 top·mid·low (上·中·下) | effort)。スキル共通の表より先に適用されます。top と書いても、最も高価なモデルは進行前に再確認します",
- "Cards: ": "カード "
+ "Cards: ": "カード ",
+ "Set inbox wait again": "受信箱の待機をかけ直す",
+ "Press when board requests go unanswered. Opens the main session and copies a request that sets its inbox wait again": "ボードの依頼に応答がないときに押します。メインセッションを開き、受信箱の待機をかけ直す依頼をコピーします",
+ "Opened the main session. ": "メインセッションを開きました。",
+ "Open the main session in the Claude app. ": "Claude アプリでメインセッションを開いてください。",
+ "Paste the copied request there and send it to set the inbox wait again.": "コピーした依頼を貼り付けて送信すると、受信箱の待機がかけ直されます。",
+ "Automatic copy is blocked. Ask it there to set the inbox wait again.": "自動コピーがブロックされています。そのセッションに受信箱の待機をかけ直すよう送ってください。"
 }

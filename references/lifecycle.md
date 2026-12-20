@@ -8,7 +8,7 @@ Path notation: `<skill>` is the folder containing this skill's `SKILL.md`, and `
 
 When the user turns the mode off with `/set-orchestration end`, "end orchestration", "release", "do it yourself", and so on, finish in the order below and then work as usual.
 
-1. **Inbox**: Stop the background inbox wait (`TaskStop`). If there are unhandled requests in `new/`, write the file names in the report and do not move them. The next main session handles them.
+1. **Inbox**: Stop the background inbox wait (`TaskStop`) and delete `<inbox>/.waiting` and `<inbox>/.main`, so the Stop hook no longer asks for the wait. If there are unhandled requests in `new/`, write the file names in the report and do not move them. The next main session handles them.
 2. **Sub-sessions**: Reread the state with `list_sessions` (`linked: true`).
    - Do not stop sessions that are working. Write their names and what they were doing in the report.
    - For finished sessions, check the deliverables and then collect them as archive candidates.

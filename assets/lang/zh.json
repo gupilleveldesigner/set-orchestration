@@ -223,7 +223,6 @@
  "Could not delete. Try again shortly.": "无法删除。请稍后再试。",
  "Main session ": "总控会话 ",
  "No main session": "无总控会话",
- "Change main session…": "更换总控会话…",
  "Last audit ": "上次检查 ",
  "Audit request": "检查请求",
  "\"Last audit\" on this line updates when it finishes.": "完成后,这一行的\"上次检查\"会更新。",
@@ -282,5 +281,11 @@
  "Cards: {n} · {t}": "卡片 {n} 张 · 截至 {t}",
  " could not be read. Use the form \"action | top·mid·low | effort\" (effort is ": " 行无法读取。请按\"动作 | top·mid·low(高·中·低) | effort\"格式填写(effort 为 ",
  "Routing rules (one per line: action | tier top·mid·low | effort). Applied before the skill's shared table. Even with top, the priciest model asks again before proceeding": "路由规则(每行一条:动作 | 等级 top·mid·low | effort)。优先于技能的通用表格应用。即使写 top,最贵的模型在进行前也会再次询问",
- "Cards: ": "卡片 "
+ "Cards: ": "卡片 ",
+ "Set inbox wait again": "重新设置收件箱等待",
+ "Press when board requests go unanswered. Opens the main session and copies a request that sets its inbox wait again": "看板请求无人响应时点击。打开总控会话，并复制一条重新设置收件箱等待的请求",
+ "Opened the main session. ": "已打开总控会话。",
+ "Open the main session in the Claude app. ": "请在 Claude 应用中打开总控会话。",
+ "Paste the copied request there and send it to set the inbox wait again.": "粘贴复制的请求并发送，即可重新设置收件箱等待。",
+ "Automatic copy is blocked. Ask it there to set the inbox wait again.": "自动复制被阻止。请在该会话中发送消息，让它重新设置收件箱等待。"
 }
