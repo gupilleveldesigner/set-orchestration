@@ -382,7 +382,7 @@ if (LANG !== 'en') {
 }
 /* 범용 보드: 프로젝트 값은 전부 db의 projects/<id> 문서에서 읽는다. 프로젝트 등록은 /set-orchestration 스킬이 한다(references/board.md). */
 const LANES = [
-  { k: 'todo', t: tr('To do') }, { k: 'doing', t: tr('In progress') }, { k: 'verify', t: tr('Awaiting my check') },
+  { k: 'todo', t: tr('To do') }, { k: 'doing', t: tr('In progress') },
   { k: 'decide', t: tr('Needs my decision') }, { k: 'done', t: tr('Done') }
 ];
 const LANE_T = Object.fromEntries(LANES.map((l) => [l.k, l.t]));
@@ -395,7 +395,7 @@ let projects = [], allCards = [], allSessions = [], pid = null;
 const TIER_OLD = { 상: 'top', 중: 'mid', 하: 'low' }, TIER_LABEL = { top: 'Top', mid: 'Mid', low: 'Low' };
 const tierOf = (t) => TIER_OLD[t] || t;
 /* 지시문 안의 상태 이름은 화면 언어와 상관없이 영어로 쓴다 */
-const LANE_EN = { todo: 'To do', doing: 'In progress', verify: 'Awaiting my check', decide: 'Needs my decision', done: 'Done' };
+const LANE_EN = { todo: 'To do', doing: 'In progress', decide: 'Needs my decision', done: 'Done' };
 const TIERS = ['top', 'mid', 'low'], EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const proj = () => projects.find((p) => p.id === pid) || null;
 /* 보드 주소는 페이지에 적지 않는다. 등록 절차가 projects/<id>.boardUrl에 적어 둔 값을 지시문에 넣는다 */
@@ -1094,7 +1094,7 @@ function buildPrompt(c, short, mode) {
     : '- When you start, first set lane to "doing" and session to this session\'s name. The board only opened a link; it did not move the card.');
   L.push(mode === 'child'
     ? '- When done, write the result and output paths in note and report. If there is something I must look at myself to judge (a draft text to send, a design, etc.), add a line starting with "To check: " saying what to look at. Otherwise omit that line. The main session moves lane after checking.'
-    : '- When done, write the result and output paths in note and move lane to "done". Passed checks, applied decisions and "nothing to decide" are done. Move to "verify" (Awaiting my check) only when I must open something myself to judge it (a draft text to send, a design, a screen, etc.), and start note with "To check: " naming the files or screens and what to judge. If you cannot write that line, it is done.');
+    : '- When done, write the result and output paths in note and move lane to "done". Passed checks, applied decisions and "nothing to decide" are done. Only when I must open something myself to judge it (a draft text to send, a design, a screen, etc.), move lane to "decide" instead, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"]. If you cannot write that line, it is done.');
   L.push('- If you need my decision or answer, do not ask in chat. Move lane to "decide" and write one answerable question in note. If there are choices, put them in options as an array of strings. Put any text I must read to decide in the review field (not just a local file path). Then report "asked on the board" and stop. The main session will relay the answer. Work that needs several questions asks them one at a time like this. If there are several things to decide, do not list questions in note, detail or review; put questions that can be answered independently in questions as [{"q": "question", "options": ["choice", ...]}, ...], at most 4 (at most 6 choices each; leave options empty then). I pick a choice per question and send them at once. Five or more questions, or questions that depend on an earlier answer, go up as a new decide card after that answer arrives.');
   L.push('- Write all reports, questions and board text in ' + CARD_LANG + '. Do not use any other language.');
   L.push('- Write with update, only the changed fields. Do not erase other fields.');
@@ -1344,7 +1344,7 @@ async function decideCard(id) {
   render();
   let saved = false;
   try {
-    /* 완료가 아니라 진행 중(결정 반영 중)으로 옮긴다. 반영·확인이 끝나면 총괄 세션이 완료나 내 확인 대기로 옮긴다. */
+    /* 완료가 아니라 진행 중(결정 반영 중)으로 옮긴다. 반영·확인이 끝나면 총괄 세션이 완료로 옮기거나, 내가 볼 것이 있으면 결정 필요로 다시 올린다. */
     await db.collection('cards').doc(id).update({ decision: text, decidedAt: today(), lane: 'doing', decisionQueuedAt: '' });
     delete drafts[id];
     delete picks[id];
@@ -1367,7 +1367,7 @@ function decisionRequest(c, text) {
     '- Decided on: ' + (c.decidedAt || today()),
     c.note ? '- Card note: ' + c.note : null,
     w.length ? '- Cards waiting on this decision: ' + w.map((x) => x.title + ' (cards/' + x.id + ')').join(', ') : null,
-    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. Move it to verify (Awaiting my check) only when I must open the result myself to judge it, and start note with "To check: " naming the files or screens and what to judge.',
+    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. A "Pass" on a "To check" card needs nothing more: move it to done. If I must open the new result myself to judge it, move it back to decide, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"].',
     '',
     '--- User decision (verbatim) ---',
     text
