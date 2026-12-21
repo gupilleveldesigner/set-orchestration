@@ -13,8 +13,8 @@ This comes when the user presses "Audit all cards" on the board. The job is to m
    |---|---|
    | `doing`, but there is no `session` and no request for that card in inbox `new/` | Return it to `todo` |
    | `doing`, but the session in `session` has ended, been archived, or does not exist (if `route.via` is `agent`, that subagent has ended or does not exist) | If there is an output, check it, move the card by the "Finished cards" rule in `board.md`, and write the path. If there is none, move it to `decide` and ask whether to hand it off again |
-   | `verify`, but the output file in `note` or `sources` does not exist | Move it to `decide` and report it |
-   | `verify`, but `note` does not start with "To check:" | If there is something for the user to look at, fix `note` into that format. If not (verification passed, decision applied, "nothing to decide"), move it to `done` |
+   | `verify` (an older lane) | If `note` starts with "To check:", move it to `decide` and set `options` to "Pass" and "Fix it" in the card language. Otherwise (verification passed, decision applied, "nothing to decide") move it to `done` |
+   | A "To check" card, but the output file in `note` or `sources` does not exist | Write that in `note` and report it |
    | `decidedAt` is set and `decisionQueuedAt` is empty | Pass the verbatim decision to the owning session and write `decisionQueuedAt`. Passing on the user's decision is not new work |
    | `route.wait` but not in `decide` | Rewrite `route` without `wait`, and if there is still something to ask, move it to `decide` |
    | `after` points to a card that does not exist | Remove that id from `after` |

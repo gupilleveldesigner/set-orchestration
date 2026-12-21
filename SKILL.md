@@ -132,7 +132,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 
 ### When a board is connected
 - The board and the report must not disagree. Right after handing off work, write `lane`, `session`, and `route` on the card, and when a session's state changes, update the `sessions` doc.
-- Move finished cards to `done`. Use `verify` (Awaiting my check) only when there is something the user must open and look at to judge, and start the `note` with "To check: ". Verification passed, decision applied, and "nothing to decide" are `done`.
+- Move finished cards to `done`. When there is something the user must open and look at to judge, move it to `decide` instead: start the `note` with "To check: " and set `options` to "Pass" and "Fix it" in the card language. On "Pass" move it to `done`; on a fix request apply it and ask again the same way. Verification passed, decision applied, and "nothing to decide" are `done`.
 - Ask for a user decision by moving the card to `decide`. If there are several things to decide, bundle them into `questions` (max 4) per the "Multiple questions" rule in `references/board.md`. Do not ask in chat and wait. The same goes for sub-sessions and subagents.
 - Detailed rules are in "Card writing rules" in `references/board.md`. Read it before the first write to the board.
 
