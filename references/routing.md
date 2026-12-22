@@ -7,7 +7,8 @@ These are the rules for deciding which model and effort to hand a sub-session of
 | When | Tool | Limit |
 |---|---|---|
 | When starting a session | `model`, `effort` of `start_session` | Take effect only with `context: "fresh"`. `model` accepts only the same family as the main session or a cheaper one; `effort` accepts only the main session's level or lower |
-| After starting | `set_session_model`, `set_session_effort` | Apply from the next turn. If the value is more expensive than the main session, the app asks the user. This is how a session runs above the main session ("Starting above the main session") |
+| After starting | `set_session_model`, `set_session_effort` | Apply from the next turn. If the value is more expensive than the main session, the app asks the user, even when the tool is in the permission allow list |
+| When running a subagent | `model`, `effort` of `Agent` | `model` takes a family name (`"opus"`) and may be above the main session; the app does not ask. This is the default way to run above the main session ("Starting above the main session") |
 
 `context: "fork"` uses the main session's model and effort as-is. So start work to be lowered as fresh, and write the brief so the work can be done from the brief alone.
 
@@ -55,13 +56,17 @@ Higher wins.
 
 ## Starting above the main session
 
-`start_session` ignores a `model` or `effort` above the main session. When the tier needs one (for example the main session was lowered after the mode was turned on), do not ask the user; do it in this order so the brief runs only on the raised model:
+`start_session` ignores a `model` or `effort` above the main session. When the tier needs one (for example the main session was lowered after the mode was turned on), do not ask the user, and do not tell the user that a higher model cannot be used. Hand the work to an `Agent` subagent: `subagent_type: "general-purpose"`, `model` = the tier's family name, `effort` if the tier sets one, and the brief as `prompt`. It runs on that model from its first turn, and the app shows no window. On the card write `route.via: "agent"`. Send follow-ups to the same subagent with `SendMessage`.
 
-1. Start the session `fresh` without `model` or `effort`. As `prompt` give only: "Your brief arrives in the next message. Do nothing until then and end this turn."
-2. Right away raise it with `set_session_model` (and `set_session_effort` if needed) to the tier's model. The app may ask the user to approve; that is the only prompt.
+Use a session only when the user asked for a session, or the work needs one of its own (the user will open it and steer it). Tell the user in one line beforehand that the app will show a window asking to approve the higher model and that the work waits until they answer. Then, in this order:
+
+1. Start the session `fresh` without `model` or `effort`. As `prompt` give only: "Your brief arrives in the next message. Do nothing until then and end this turn." Never put the brief here: it would run on the lower model.
+2. Raise it with `set_session_model` (and `set_session_effort` if needed) to the tier's model.
 3. Send the brief with `SendMessage` to its `local_...` id. It runs from that turn on the raised model.
 
-If the raise is refused, still send the brief and write "not raised: <reason>" on its row in the status table. The permission for the most expensive family ("Top tier needs permission") still applies.
+If the raise is refused, do not run the work on the lower model or retry it another way. Write "not raised: <reason>" on its row in the status table and ask the user how to proceed.
+
+The permission for the most expensive family ("Top tier needs permission") applies to both ways.
 
 This does not break a rule against changing a live session's model: that rule protects a long context's cache, and the waiting session has no context yet, so no cache is lost.
 
@@ -91,7 +96,7 @@ Mid and low proceed without asking.
 
 If a lowered session fails verification once, do not have it redo the work at the same tier. Raising to top also needs the permission above. Ask first, and if permitted, raise it in the order below.
 
-1. Raise the same session to top (the top model and the main session's effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session.
+1. Raise the same session to top (the top model and the main session's effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session. If top is above the main session, the app shows its approval window here; tell the user so when you ask for the permission.
 2. If `set_session_model` is missing or refused, or the work ran as a subagent, run it anew at the top tier and write the reason it failed in the brief.
 
 ## Usage

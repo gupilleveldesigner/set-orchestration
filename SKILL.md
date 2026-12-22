@@ -110,7 +110,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 ### Model and effort
 - Before starting a session, decide the tier and effort with `references/routing.md`. Precedence is card pin > project rule > the calling skill's rule > common table.
 - `model` and `effort` take effect only with `context: "fresh"`. Start work to be lowered as fresh and write the brief to stand alone. `fork` uses this session's model as-is. Also do not use `subagent_type: "fork"` when handing off to an `Agent` subagent. It inherits the whole conversation and ignores the tier setting.
-- If the tier needs a model above this session (for example this session was lowered after the mode was turned on), start the session, raise its model, then send the brief, as in "Starting above the main session" in `references/routing.md`. Do not ask the user for this.
+- If the tier needs a model above this session (for example this session was lowered after the mode was turned on), hand the work to an `Agent` subagent with that `model`; do not ask the user. `start_session` ignores a higher model, and raising a session makes the app show an approval window. Details and the session route are in "Starting above the main session" in `references/routing.md`.
 - If the top tier is the most expensive family (currently Fable), start a top-tier session or hand it new work only when the user explicitly said to proceed with that work. The same goes for independent verification and escalation the main session adds on its own. Without an explicit go-ahead, ask once and wait. Mid and low are not asked.
 - If a lowered session fails verification once, do not have it redo the work at the same tier. Ask the user whether to raise it to top.
 
@@ -137,6 +137,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 - Detailed rules are in "Card writing rules" in `references/board.md`. Read it before the first write to the board.
 
 ### Work log
+- While this session sits idle with 100,000 tokens or more, `hooks/idle-compact.ts` compacts it about 5 minutes before its 1-hour cache expires. So before ending a turn, have everything needed later on the board, in the work log, or in a handoff file.
 - With repeated compaction, the "why" of old work disappears first. Each time you finish one user request, append one line to `~/.claude/board-worklog/<project id>.yaml` (create the folder and file if missing). If there is no board, use the folder name in place of `<project id>`.
 - Format: `- {when: 2026-12-13 14:20, why: archived sessions cluttered the board, did: hid archived in board.html}`. Write only the three fields `when`, `why`, `did`, and keep each field to one sentence or less.
 - Do not read it normally. Only when you need the reason or history of earlier work after compaction, find it with grep and look at just that line.
