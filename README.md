@@ -17,6 +17,7 @@ Then type `/set-orchestration` in a session.
 - Starts a new sub-session for each task, and sends follow-ups to the sub-session that already has the context.
 - Picks a model tier and effort per task. Sub-sessions use the main session's model by default; only narrow, easy-to-check work goes to a cheaper model, and the status table shows which model each session runs.
 - Reads the actual files before reporting, even when a sub-session says "done".
+- Compacts the board-connected main session by itself when it sits idle with 100,000+ tokens, about 5 minutes before its 1-hour prompt cache expires (`hooks/idle-compact.ts`, Claude Code 2.1.286 or later). Other sessions are not touched.
 - Archives sub-sessions whose output is verified and that have nothing left to do, to free memory.
 - Registers the project on an **orchestration board** (a Claude artifact): add cards, make decisions, and the orchestrator picks them up from its inbox.
 

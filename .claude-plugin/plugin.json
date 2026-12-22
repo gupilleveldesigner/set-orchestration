@@ -1,0 +1,4 @@
+{
+  "name": "set-orchestration",
+  "description": "Compacts an idle orchestration main session shortly before its prompt cache expires"
+}

@@ -49,6 +49,7 @@ When invoked as `/set-orchestration update` or "update the orchestration skill",
    - `assets/board.html`: If there is a `boardUrl`, republish the board as the new version per item 2, "board version check", of "Registration" in `references/board.md`. If there is no board, skip.
    - `server/`: Run `node "<skill>/server/server.test.mjs"`. Tell the user that the Claude app must be fully quit and restarted for the new launcher server to start.
    - `SKILL.md`, `references/`: If this session is a main session, reread the changed files and operate by those rules. Other main sessions that are already on are using the old rules, so tell the user to press the board's "Apply new rules to main session".
+   - `.claude-plugin/`, `hooks/`: Sessions already running keep the old version. Tell the user it applies to new sessions, and to running ones after the Claude app is restarted.
 5. **Report**: Briefly tell, in the user's language, the commit titles from `git -C "<skill>" log --oneline <previous commit>..HEAD` and what was done in step 4 (board republish, whether an app restart is needed).
 
 Cloud sessions do not use this procedure, because the skill is committed in the working repository's `.claude/skills/set-orchestration/`. In that repository, replace the skill folder with the new version and commit.
