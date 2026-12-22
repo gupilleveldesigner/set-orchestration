@@ -34,8 +34,7 @@ Start it in Codex by typing `$set` and choosing it from the list (full name: `$s
 ## Requirements
 
 - **Claude desktop app (Windows/macOS), Code tab**: local sessions on your own machine. This is the main tested setup.
-- **Cloud sessions (claude.ai/code)**: sub-sessions run in their own containers, so results are checked from the pushed work branch. Archiving returns the container; unpushed work is lost.
-- The Claude terminal CLI (`claude`) and the VS Code / JetBrains extensions lack the tools for starting and messaging sessions. The skill says so and stops.
+- **Not supported**: cloud sessions (claude.ai/code), the Claude terminal CLI (`claude`) and the VS Code / JetBrains extensions. The skill needs the desktop app's tools for starting and messaging sessions; without them it says so and stops.
 - **Node.js 18 or later**: runs the skill's hooks, the registration script and the board's launcher.
 - Usage: many small tasks cost more than one session (each sub-session reloads the system prompt and tools, and verification rereads files). Long, large tasks can cost about the same or less because each context stays small. Parallel sessions reach rate limits sooner.
 
@@ -54,8 +53,6 @@ git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.claude/
 ```powershell
 git clone https://github.com/gupilleveldesigner/set-orchestration.git "$HOME\.claude\skills\set-orchestration"
 ```
-
-For cloud sessions, commit the skill into the repo you work on at `.claude/skills/set-orchestration/`; cloud containers cannot see your local `~/.claude`.
 
 ## Usage
 
