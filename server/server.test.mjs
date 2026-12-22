@@ -53,7 +53,7 @@ assert.ok(!existsSync(join(inbox, 'nope')), 'a rejected project creates no folde
 r = await call([
   ['post_to_inbox', { cardId: 'c-9', request: 'no project' }],
   ['open_in_claude_app', { cardId: 'c-9', prompt: 'hi' }],
-  ['post_to_inbox', { cardId: 'c-9', request: 'proj', project: 'demo' }]
+  ['post_to_inbox', { cardId: 'c-9', request: 'pasted\u2028text', project: 'demo' }]
 ], { BOARD_DEFAULT_FOLDER: '' });
 assert.equal(r[0].isError, true, 'generic: inbox post without project rejected');
 assert.equal(r[1].isError, true, 'generic: open without project rejected');

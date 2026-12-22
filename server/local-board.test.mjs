@@ -24,6 +24,9 @@ try {
   run('update', 'cards/a', file({ lane: 'doing' }));
   assert.deepEqual(JSON.parse(run('get', 'cards/a').text), { title: '한글 카드', lane: 'doing', project: 'demo' });
   assert.equal(JSON.parse(run('list', 'cards', 'other').text).length, 0);
+  run('update', 'cards/a', file({ decidedAt: 'x' }));
+  run('update', 'cards/a', file({ decidedAt: { __delete__: true } }));
+  assert.ok(!('decidedAt' in JSON.parse(run('get', 'cards/a').text)), '__delete__ removes the field');
   for (const bad of ['cards/none', 'cards/__proto__', 'x/a', 'cards/a/b']) assert.equal(run('update', bad, file({ x: 1 })).status, 1, bad);
 
   // Other sites must not write or read through the browser.
@@ -45,5 +48,8 @@ try {
   // Cards survive a restart.
   run('stop'); await new Promise((r) => setTimeout(r, 400)); run('start');
   assert.equal(JSON.parse(run('get', 'cards/a').text).lane, 'doing');
+  // A file damaged while the server runs is named, so it is not taken for a mistake in the caller's own JSON.
+  writeFileSync(join(T, 'home', 'db.json'), '{');
+  assert.match(run('get', 'cards/a').stderr, /db\.json/);
   console.log('OK: local board');
 } finally { run('stop'); await new Promise((r) => setTimeout(r, 400)); rmSync(T, { recursive: true, force: true }); }

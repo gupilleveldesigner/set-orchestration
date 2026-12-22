@@ -1,5 +1,5 @@
 <title>Orchestration Board</title>
-<meta name="board-version" content="2026-12-22">
+<meta name="board-version" content="2026-12-22d">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -796,7 +796,7 @@ function decBox(c, pfx) {
     ta,
     el('div', { class: 'row' },
       el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => decideCard(c.id) }, tr('Submit decision')),
-      el('span', { class: 'hint' }, tr('Your answer is saved and sent to the main session. The card moves to In progress (applying decision); move it to Done yourself once it is applied.'))));
+      el('span', { class: 'hint' }, tr('Your answer is saved and sent to the main session. The card moves to In progress (applying decision); the main session moves it to Done once it is applied.'))));
 }
 
 /* questions: [{q, options}] 중 질문 글이 있는 것만, 최대 4개·보기 6개 */
@@ -1016,7 +1016,7 @@ function renderDetail() {
     c.history ? el('details', { class: 'hist' }, el('summary', null, tr('Show past records')), mdNode(String(c.history), 'pre')) : null,
     c.lane === 'decide' ? decBox(c, 'mdec') : null,
     c.decision && !p.decision ? el('section', { class: 'sec' }, el('h3', null, tr('Decision') + (c.decidedAt ? ' (' + c.decidedAt + ')' : '')), mdNode(c.decision, 'pre dec'),
-      c.lane === 'doing' && c.decidedAt ? el('p', { class: 'nodet' }, c.decisionQueuedAt ? tr('Put in the main session inbox (') + c.decisionQueuedAt + tr('). Move it to Done once applied.') : tr('Not yet sent to the main session.')) : null,
+      c.lane === 'doing' && c.decidedAt ? el('p', { class: 'nodet' }, c.decisionQueuedAt ? tr('Put in the main session inbox (') + c.decisionQueuedAt + tr('). The main session moves it to Done once applied.') : tr('Not yet sent to the main session.')) : null,
       c.lane === 'doing' && c.decidedAt && canWrite ? el('button', { class: 'lnk go', type: 'button', disabled: busy.has(c.id), onclick: () => sendDecision(c.id, c.decision) }, c.decisionQueuedAt ? tr('Resend decision') : tr('Send decision to main session')) : null) : null,
     srcs.length ? el('section', { class: 'sec' }, el('h3', null, tr('Source files (paths relative to the project folder)')),
       el('ul', { class: 'srcs' }, ...srcs.map((s) => {
@@ -1097,9 +1097,9 @@ function buildPrompt(c, short, mode) {
   L.push(mode === 'child'
     ? '- When done, write the result and output paths in note and report. If there is something I must look at myself to judge (a draft text to send, a design, etc.), add a line starting with "To check: " saying what to look at. Otherwise omit that line. The main session moves lane after checking.'
     : '- When done, write the result and output paths in note and move lane to "done". Passed checks, applied decisions and "nothing to decide" are done. Only when I must open something myself to judge it (a draft text to send, a design, a screen, etc.), move lane to "decide" instead, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"]. If you cannot write that line, it is done.');
-  L.push('- If you need my decision or answer, do not ask in chat. Move lane to "decide" and write one answerable question in note. If there are choices, put them in options as an array of strings. Put any text I must read to decide in the review field (not just a local file path). Then report "asked on the board" and stop. The main session will relay the answer. Work that needs several questions asks them one at a time like this. If there are several things to decide, do not list questions in note, detail or review; put questions that can be answered independently in questions as [{"q": "question", "options": ["choice", ...]}, ...], at most 4 (at most 6 choices each; leave options empty then). I pick a choice per question and send them at once. Five or more questions, or questions that depend on an earlier answer, go up as a new decide card after that answer arrives.');
+  L.push('- If you need my decision or answer, do not ask in chat. Move lane to "decide" and write one answerable question in note. If there are choices, put them in options as an array of strings. Put any text I must read to decide in the review field (not just a local file path). Then report "asked on the board" and stop. The main session will relay the answer. If there are several things to decide, do not list questions in note, detail or review; put questions that can be answered independently in questions as [{"q": "question", "options": ["choice", ...]}, ...], at most 4 (at most 6 choices each; leave options empty then). I pick a choice per question and send them at once. If there are more than 4, put the rest on new decide cards now (ids ' + c.id + '-q2, -q3; same project, group and session). A question that depends on an earlier answer goes up only after that answer arrives. Whenever this card goes to decide again, rewrite review for the new question, and write {"__delete__": true} to decision, decidedAt, decisionQueuedAt, imageNotes and to whichever of review, reviewImages, options or questions you do not use; otherwise the board shows the old question.');
   L.push('- Write all reports, questions and board text in ' + CARD_LANG + '. Do not use any other language.');
-  L.push('- Write with update, only the changed fields. Do not erase other fields.');
+  L.push('- Write with update, only the changed fields. Do not erase other fields, except when asking again as above.');
   /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
   /* 하위 보고는 총괄 세션 컨텍스트에 그대로 쌓이므로 짧게 받는다 */
   L.push('- Keep the final report within 5 lines: result, output paths, what I should check. Put the detailed history in the handoff file below.');
@@ -1383,8 +1383,9 @@ async function sendDecision(id, text, fromSave, pre) {
   const lead = fromSave ? tr('Decision saved and card moved to In progress. ') : '';
   const pasteMsg = (ok) => ok
     ? tr('Copied the request for the main session. Paste it into the "') + orch().name + tr('" session and send it.')
-    : tr('The inbox is not connected, so the main session has not received it yet. Open the board in the Claude desktop app and press "Send decision to main session" in the card details.');
-  if (!mcp || !inboxOK) { toast(lead + pasteMsg(await copied)); return; }
+    : tr('The inbox is not reachable from here, so the main session has not received it yet. Send that session any message, for example "check the board", and it picks up the decision.');
+  const unqueue = async () => { if (c.decisionQueuedAt) await db.collection('cards').doc(id).update({ decisionQueuedAt: '' }).catch(() => {}); };
+  if (!mcp || !inboxOK) { await unqueue(); toast(lead + pasteMsg(await copied)); return; }
   busy.add(id); render();
   try {
     const r = await mcp.callTool(HOST, 'post_to_inbox', { cardId: id, request: req, project: pid });
@@ -1397,6 +1398,7 @@ async function sendDecision(id, text, fromSave, pre) {
     const why = code === 'cancelled' ? tr('Inbox delivery cancelled. ')
       : (code === 'not_in_manifest' || code === 'approval_required') ? tr('This board is not allowed to write to the inbox. ')
       : tr('Could not deliver to the inbox. ');
+    await unqueue();
     toast(lead + why + pasteMsg(await copied));
   }
   busy.delete(id); render();
@@ -1529,7 +1531,7 @@ function sessionIdOf(c) {
 }
 function sessBtn(c) {
   if (!sessOK || !sessionIdOf(c) || (c.lane !== 'decide' && c.lane !== 'doing')) return null;
-  return el('button', { class: 'lnk go', type: 'button', title: tr('Opens the session handling this card in the Claude app. Use it for things you must do on screen, like signing in'), onclick: () => openSession(c) }, tr('Open handling session'));
+  return el('button', { class: 'lnk go', type: 'button', title: tr('Opens the session handling this card in the Claude app'), onclick: () => openSession(c) }, tr('Open handling session'));
 }
 async function openSession(c) {
   const sid = sessionIdOf(c);

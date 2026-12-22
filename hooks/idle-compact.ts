@@ -1,8 +1,8 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 // Claude Code's own idle compaction starts at 200,000 tokens and can only be lowered for every session at once.
-// This does the same from 100,000 tokens, and only in the main session: the one whose id is in <board inbox>/.main.
-const MIN_TOKENS = 100_000
+// This does the same from 160,000 tokens, and only in the main session: the one whose id is in <board inbox>/.main.
+const MIN_TOKENS = 160_000
 const LEAD_MS = 5 * 60_000
 
 let timer: Timer | undefined

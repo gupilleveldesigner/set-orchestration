@@ -9,7 +9,7 @@ Claude Code 스킬입니다. 지금 쓰고 있는 세션을 **오케스트레이
 - 결과물을 확인했고 더 맡길 일이 없는 세션은 보관(archive)해서 메모리를 비웁니다.
 - 하위 세션은 기본적으로 메인 세션과 같은 모델로 띄웁니다. 범위가 좁고 검증하기 쉬운 일만 더 저렴한 모델에 맡기고, 상태 표에 어떤 모델을 썼는지 표시합니다.
 - 하위 세션이 "완료"라고 보고해도 실제 파일을 읽어 본 뒤에 사용자에게 보고합니다.
-- 보드에 연결된 메인 세션이 10만 토큰 이상인 채로 쉬면, 1시간 캐시가 끝나기 약 5분 전에 스스로 압축합니다(`hooks/idle-compact.ts`, Claude Code 2.1.286 이상). 다른 세션은 건드리지 않습니다.
+- 보드에 연결된 메인 세션이 16만 토큰 이상인 채로 쉬면, 1시간 캐시가 끝나기 약 5분 전에 스스로 압축합니다(`hooks/idle-compact.ts`, Claude Code 2.1.286 이상). 다른 세션은 건드리지 않습니다.
 
 ## Codex와 Gemini에서 쓰기
 
@@ -19,12 +19,13 @@ Claude Code 스킬입니다. 지금 쓰고 있는 세션을 **오케스트레이
 git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration
 ```
 
-Codex에서는 `$set-orchestration`, Antigravity에서는 `/set-orchestration`으로 켭니다. 규칙은 `references/other-agents.md`에 있습니다. 로컬 보드는 내 컴퓨터에서만 열리고, Claude 보드와 카드를 따로 가지며, Claude 세션을 여는 버튼은 없습니다. 실수를 막는 Claude 훅도 동작하지 않습니다. 두 도구에서 실제 작업을 처음부터 끝까지 돌려 보는 것과, 보드 요청으로 Codex를 깨우는 것은 아직 시험하지 않았습니다.
+Codex에서는 `$set`을 입력해 목록에서 고르고(전체 이름 `$set-orchestration:set-orchestration`), Antigravity에서는 `/set-orchestration`으로 켭니다. 규칙은 `references/other-agents.md`에 있습니다. 로컬 보드는 내 컴퓨터에서만 열리고, Claude 보드와 카드를 따로 가지며, Claude 세션을 여는 버튼은 없습니다. 실수를 막는 Claude 훅도 동작하지 않습니다. 두 도구에서 실제 작업을 처음부터 끝까지 돌려 보는 것과, 보드 요청으로 Codex를 깨우는 것은 아직 시험하지 않았습니다.
 
 ## 요구 환경
 
 - **Claude 데스크탑 앱(Windows/macOS)의 Code 탭**과 **클라우드 세션(claude.ai/code)**에서 동작합니다. 하위 세션을 만들고, 이어서 지시하고, 보관하는 도구가 이 두 환경에 있습니다.
 - 터미널 CLI(`claude`)와 VS Code·JetBrains 확장에는 그 도구가 없어서 쓸 수 없습니다. 이런 환경에서 부르면 쓸 수 없다고 알리고 끝납니다.
+- **Node.js 18 이상**: 스킬의 훅, 등록 스크립트, 보드 런처 서버가 씁니다.
 - 클라우드에서는 하위 세션이 별도 컨테이너에서 돌기 때문에, 결과물은 작업 브랜치에 푸시된 것을 가져와 확인합니다. 보관하면 컨테이너가 반납되므로 푸시하지 않은 작업은 남지 않습니다.
 - 사용량은 작업 규모에 따라 다릅니다.
   - 작은 일이 많을 때는 세션 하나로 할 때보다 더 듭니다. 새 세션마다 시스템 프롬프트와 도구 정의를 다시 읽고, 검증하느라 같은 파일을 여러 번 읽기 때문입니다.
@@ -98,7 +99,7 @@ git -C ~/.claude/skills/set-orchestration pull
 
 업데이트한 뒤 `/set-orchestration`을 처음 부를 때, 이미 게시해 둔 보드가 옛 판이면 새 판으로 다시 게시합니다. 보드 db의 카드와 설정은 그대로 남습니다.
 
-삭제하려면 `~/.claude/skills/set-orchestration` 폴더를 지우면 됩니다.
+삭제하려면 `~/.claude/skills/set-orchestration` 폴더를 지우고, 보드를 설정했다면 `claude_desktop_config.json`에서 `board-launcher` 항목도 지웁니다. 보드 기록은 `~/.claude/board-*`(Codex·Gemini는 `~/.agents/orchestration-board/`)에 남습니다.
 
 ## 라이선스
 

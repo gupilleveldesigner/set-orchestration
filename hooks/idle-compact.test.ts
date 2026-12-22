@@ -3,7 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 const MIN = 60_000
 
 // One idle hour of a session, with the engine and the disk stood in for; returns how often it compacted.
-async function idleHour($: any, on: any, { id = 'main', tokens = 150_000, ttl = '1h' } = {}) {
+async function idleHour($: any, on: any, { id = 'main', tokens = 170_000, ttl = '1h' } = {}) {
   let compacted = 0
   const clock = mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/me' })
@@ -35,7 +35,7 @@ test('any other session is left alone', async ($, on) => {
   expect(await idleHour($, on, { id: 'other' })).toBe(0)
 })
 test('a small context is left alone', async ($, on) => {
-  expect(await idleHour($, on, { tokens: 99_000 })).toBe(0)
+  expect(await idleHour($, on, { tokens: 159_000 })).toBe(0)
 })
 test('a 5-minute cache is left alone', async ($, on) => {
   expect(await idleHour($, on, { ttl: '5m' })).toBe(0)
