@@ -51,5 +51,3 @@ When invoked as `/set-orchestration update` or "update the orchestration skill",
    - `SKILL.md`, `references/`: If this session is a main session, call the `Skill` tool with `set-orchestration`, reread the changed `references/` files it had read, and operate by those rules. Other main sessions that are already on are using the old rules, so tell the user to press the board's "Apply new rules to all main sessions" once, from any project.
    - `.claude-plugin/`, `hooks/`: Sessions already running keep the old version. Tell the user it applies to new sessions, and to running ones after the Claude app is restarted.
 5. **Report**: Briefly tell, in the user's language, the commit titles from `git -C "<skill>" log --oneline <previous commit>..HEAD` and what was done in step 4 (board republish, whether an app restart is needed).
-
-Cloud sessions do not use this procedure, because the skill is committed in the working repository's `.claude/skills/set-orchestration/`. In that repository, replace the skill folder with the new version and commit.
