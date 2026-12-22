@@ -18,7 +18,7 @@ import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
 
 const DEFAULT_FOLDER = process.env.BOARD_DEFAULT_FOLDER || '';
-const OUT_DIR = join(homedir(), '.claude', 'board-handoffs');
+const OUT_DIR = process.env.BOARD_OUT_DIR || join(homedir(), '.claude', 'board-handoffs');
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const Q_MAX = 13500;   // the app truncates q at about 14,000 chars
 const URL_MAX = 30000; // stays under the command-line limit passed to the app (32,767 chars)
@@ -196,6 +196,7 @@ function handle(msg) {
   }
 }
 
+if (!process.env.BOARD_LIB) { // local-board.mjs imports postToInbox only
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim()) return;
@@ -204,3 +205,5 @@ rl.on('line', (line) => {
   if (Array.isArray(msg)) msg.forEach(handle); else handle(msg);
 });
 rl.on('close', () => setTimeout(() => process.exit(0), 3000)); // leave time to log the open result
+}
+export { postToInbox };

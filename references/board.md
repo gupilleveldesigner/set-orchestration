@@ -127,7 +127,7 @@ When the user presses "Hand to main session" or "Submit decision" on the board, 
    - The second line `- Project: <id>` must be this project's id.
    - If either differs, do not run it. Tell the user and move the file to `done/`.
    - If the first line is the full audit, follow `references/board-audit.md` instead of steps 3 to 5 and go to step 6.
-   - If the first line is the skill-rules reread, instead of steps 3 to 5 reread `<skill>/SKILL.md` and every `references/*.md` that has been read in this conversation. If it differs from the older rules left in this conversation, the new file wins. Say in one line "Reread the skill rules" and go to step 6.
+   - If the first line is the skill-rules reread, instead of steps 3 to 5 reread `<skill>/SKILL.md` and every `references/*.md` that has been read in this conversation. If it differs from the older rules left in this conversation, the new file wins. If this conversation read the rule files after the time in the request's file name (UTC), skip the rereading; reread once for several such requests. Say in one line "Reread the skill rules" and go to step 6.
    - If the request has a `- Card language: <language>` line, write the text you put on cards for this request (title, note, detail, review, questions, options) and the language line of the sub-session brief in that language. Reports to the user stay in the language the user uses.
 3. **Check the card**: Read `cards/<card id>` from the db.
    - If the card does not exist or its `lane` is `done`, tell the user.

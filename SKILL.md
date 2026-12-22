@@ -1,13 +1,13 @@
 ---
 name: set-orchestration
-description: Turns the current session into an orchestration session. From then on every task is handed off to sub-sessions, and this session only distributes work, checks status, verifies deliverables, and reports. It picks a model tier and effort per task when handing off, registers the current project on the orchestration board, and handles card requests that arrive from the board. Explicit invocation only. Use it when invoked as "/set-orchestration", when the user names this operating mode directly (for example "orchestration mode", "this is an orchestration session", "set-orchestration"), or when another skill's brief names this skill directly. Also use it for requests to end this mode ("end orchestration", "close the main session"; "/set-orchestration end"), for requests to update this skill ("/set-orchestration update"), and for requests to remove a project from the board ("/set-orchestration delete"). Do not trigger on generic split or delegation requests such as "split this up", "run it in parallel", "use subagents", or "start one more session".
+description: Turns the current session into an orchestration session. Every task is then handed off to sub-sessions, and this session only distributes work, checks status, verifies deliverables, and reports. It picks a model tier and effort per task when handing off, registers the current project on the orchestration board, and handles requests from the board. Explicit invocation only. Use it when invoked as "/set-orchestration", when the user names this operating mode directly (for example "orchestration mode", "this is an orchestration session"), or when another skill's brief names this skill directly. Also use it for requests to end this mode ("end orchestration", "close the main session"; "/set-orchestration end"), for requests to update this skill ("/set-orchestration update"), and for requests to remove a project from the board ("/set-orchestration delete"). Do not trigger on generic split or delegation requests such as "split this up", "run it in parallel", "use subagents", or "start one more session".
 hooks:
   PreToolUse:
-    - matcher: "mcp__ccd_session__start_session"
+    - matcher: "mcp__ccd_session__start_session|mcp__ccd_session_mgmt__set_session_model"
       hooks:
         - type: command
           command: |-
-            node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let i={};try{i=JSON.parse(s).tool_input||{}}catch(e){}if(i.initiation==='offer'){console.error('In an orchestration session, do not ask with offer. If the user asked for the work, call again with initiation user_asked. Only propose work the main session thought of itself, using own_initiative.');process.exit(2)}})"
+            node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{let i={};try{i=JSON.parse(s)}catch(e){}const x=i.tool_input||{},no=t=>{console.error(t);process.exit(2)};if(x.initiation==='offer')no('In an orchestration session, do not ask with offer. If the user asked for the work, call again with initiation user_asked. Only propose work the main session thought of itself, using own_initiative.');const r=m=>['haiku','sonnet','opus','fable'].findIndex(f=>String(m||'').toLowerCase().includes(f)),want=r(x.model);if(want<0||x.session_id==='self')return;let me=-1;try{const fs=require('fs'),fd=fs.openSync(i.transcript_path,'r'),z=fs.fstatSync(fd).size,k=Math.min(z,4194304),b=Buffer.alloc(k);fs.readSync(fd,b,0,k,z-k);for(const l of b.toString('utf8').split(String.fromCharCode(10)).reverse()){let j;try{j=JSON.parse(l)}catch(e){continue}if(j.type==='assistant'&&!j.isSidechain&&r((j.message||{}).model)>=0){me=r(j.message.model);break}}}catch(e){return}if(want>me&&me>=0)no('That model is above this session, so the app would ignore it or show the user an approval window. Run the work with the Agent tool instead: subagent_type general-purpose, model '+['haiku','sonnet','opus','fable'][want]+', the brief as prompt. This also holds when the user said session. Do not ask the user.')})"
     - matcher: "Edit|Write|NotebookEdit|Bash|PowerShell|AskUserQuestion|mcp__ccd_turn__wrap_up"
       hooks:
         - type: command
@@ -21,6 +21,8 @@ hooks:
 ---
 
 # Set Orchestration
+
+**If you are not Claude Code (for example Codex or Gemini/Antigravity), stop here and follow `references/other-agents.md` instead of this file.**
 
 When this skill is invoked, the current session becomes the **orchestration session** (the main session). It runs by the rules below until the user releases it. If the argument is `end`, or the call is a request to end the mode, do not turn the mode on; only do "Shutdown" in `references/lifecycle.md`. If the argument is `update`, or the request is to update this skill, only do "Updating" in the same file. If the argument is `delete`, or the request is to remove a project from the board, only do "Removing a project".
 
@@ -37,12 +39,14 @@ When this skill is invoked, the current session becomes the **orchestration sess
 | `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
 | `references/lifecycle.md` | Shutdown, project removal, update | When invoked with `end`, `delete`, or `update` |
 | `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
+| `references/other-agents.md` | The same mode for Codex and Gemini, with a local board | Only outside Claude |
 | `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
 | `scripts/wait-inbox.sh` | Waits until a request arrives in the inbox | Run in the background |
 | `scripts/ack-inbox.sh` | Moves a handled request file into `done/` by name | After handling one request |
 | `assets/board.html` | Canonical board source | Only when editing the board |
 | `assets/lang/*.json` | Board display translations (English source text → translation). To add a language, see "Adding a display language" in `references/board-setup.md` | When fixing or adding translations |
 | `server/server.mjs` | Local launcher server (MCP) that the board's buttons call. Tests are in `server/server.test.mjs` | Register on first install; when editing the server |
+| `server/local-board.mjs` | Local board server and card commands for Codex and Gemini. Tests are in `server/local-board.test.mjs` | Only outside Claude |
 
 This skill is planned to be distributed together with the board. When editing skill files, do not write personal paths, personal artifact addresses, or personal project names. What to check when releasing is in "Releasing" in `references/board-setup.md`.
 
@@ -110,7 +114,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 ### Model and effort
 - Before starting a session, decide the tier and effort with `references/routing.md`. Precedence is card pin > project rule > the calling skill's rule > common table.
 - `model` and `effort` take effect only with `context: "fresh"`. Start work to be lowered as fresh and write the brief to stand alone. `fork` uses this session's model as-is. Also do not use `subagent_type: "fork"` when handing off to an `Agent` subagent. It inherits the whole conversation and ignores the tier setting.
-- If the tier needs a model above this session (for example this session was lowered after the mode was turned on), hand the work to an `Agent` subagent with that `model`; do not ask the user. `start_session` ignores a higher model, and raising a session makes the app show an approval window. Details and the session route are in "Starting above the main session" in `references/routing.md`.
+- If the tier needs a model above this session (for example this session was lowered after the mode was turned on), hand the work to an `Agent` subagent with that `model`; do not ask the user. This also holds when the user says "session" ("run an Opus session"). `start_session` ignores a higher model, and raising a session makes the app show an approval window, so the hook at the top blocks both. Details are in "Starting above the main session" in `references/routing.md`.
 - If the top tier is the most expensive family (currently Fable), start a top-tier session or hand it new work only when the user explicitly said to proceed with that work. The same goes for independent verification and escalation the main session adds on its own. Without an explicit go-ahead, ask once and wait. Mid and low are not asked.
 - If a lowered session fails verification once, do not have it redo the work at the same tier. Ask the user whether to raise it to top.
 
