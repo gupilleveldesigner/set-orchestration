@@ -15,7 +15,6 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, appendFileSync, renameSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { createInterface } from 'node:readline';
 
 const DEFAULT_FOLDER = process.env.BOARD_DEFAULT_FOLDER || '';
 const OUT_DIR = process.env.BOARD_OUT_DIR || join(homedir(), '.claude', 'board-handoffs');
@@ -197,13 +196,15 @@ function handle(msg) {
 }
 
 if (!process.env.BOARD_LIB) { // local-board.mjs imports postToInbox only
-const rl = createInterface({ input: process.stdin });
-rl.on('line', (line) => {
+const onLine = (line) => {
   if (!line.trim()) return;
   let msg;
   try { msg = JSON.parse(line); } catch { return send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
   if (Array.isArray(msg)) msg.forEach(handle); else handle(msg);
-});
-rl.on('close', () => setTimeout(() => process.exit(0), 3000)); // leave time to log the open result
+};
+// Not readline: it also splits at U+2028/U+2029, which JSON leaves unescaped inside pasted card text.
+let buf = '';
+process.stdin.setEncoding('utf8').on('data', (d) => { const lines = (buf + d).split('\n'); buf = lines.pop(); lines.forEach(onLine); });
+process.stdin.on('end', () => { onLine(buf); setTimeout(() => process.exit(0), 3000); }); // leave time to log the open result
 }
 export { postToInbox };

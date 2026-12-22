@@ -6,9 +6,9 @@ Path notation: `<skill>` is the folder that contains this skill's `SKILL.md`, an
 
 ## First install (once per PC)
 
-If `boardUrl` comes back empty at step 2 of the registration procedure in `board.md`, this PC has no board yet. Ask the user once whether to create one. If they decline, proceed without a board.
+If `boardUrl` comes back empty at step 2 of the registration procedure in `board.md`, this PC has no board yet. Ask the user once, in one question: this publishes a private board page and adds one `board-launcher` entry to the Claude app's config file. If they decline, proceed without a board.
 
-1. **Register the launcher server**: add the entry below to `mcpServers` in the Claude desktop app's config file `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS: `~/Library/Application Support/Claude/`). Get the user's confirmation before editing the config file. The app must be fully quit and restarted for the server to start.
+1. **Register the launcher server**: add the entry below to `mcpServers` in the Claude desktop app's config file `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS: `~/Library/Application Support/Claude/`). That yes covers this entry; ask again before any other edit of the config file. The app must be fully quit and restarted for the server to start.
 
    ```json
    "board-launcher": { "command": "node", "args": ["<skill absolute path>/server/server.mjs"] }
@@ -16,14 +16,14 @@ If `boardUrl` comes back empty at step 2 of the registration procedure in `board
 
    - Node.js is required. If the app cannot find `node`, put the absolute path of the node executable in `command`.
    - If the skill folder is moved, fix this path too.
-2. **Publish the board**: publish `<skill>/assets/board.html` as a new artifact with the publish tool (without `slug` or `url`). With the artifact MCP, pass in `files` both `{as: "index.html", path: "<skill>/assets/board.html"}` and, for every file in `<skill>/assets/lang/`, `{as: "lang/<file name>", path: ...}`. If the lang files are missing, the board shows only in Korean. Grant permissions exactly as in the declaration below. With the artifact MCP, pass it through `declare_capabilities` after publishing; with the old tool, pass it as `capabilities` when publishing. If an `artifact-capabilities` skill exists, read it before granting.
+2. **Publish the board**: publish `<skill>/assets/board.html` as a new artifact with the publish tool (without `slug` or `url`). With the artifact MCP, pass in `files` both `{as: "index.html", path: "<skill>/assets/board.html"}` and, for every file in `<skill>/assets/lang/`, `{as: "lang/<file name>", path: ...}`. If the lang files are missing, the board shows only in English. Grant permissions exactly as in the declaration below. With the artifact MCP, pass it through `declare_capabilities` after publishing; with the old tool, pass it as `capabilities` when publishing. If an `artifact-capabilities` skill exists, read it before granting.
 
    ```json
    {"assets":{},"db":{},"mcp":{"servers":[{"server":"host:board-launcher","tools":["open_in_claude_app","post_to_inbox","open_session_in_claude_app"]}]},"user":{}}
    ```
 
 3. **Record the URL**: run `node "<skill>/scripts/register.mjs" "<working folder absolute path>" --board-url <published URL>`.
-4. Return to step 3 of the registration procedure in `board.md`. Tell the user that when they first open the board in the desktop app, the board asks once whether to use the launcher server.
+4. Return to step 3 of the registration procedure in `board.md`. Tell the user to fully quit and reopen the Claude app once so the board's buttons work, then send any message in this session (the restart ends the inbox wait). The first time they open the board after that, it asks once whether to use the launcher server.
 
 The server's link opening (`open`, `xdg-open`) has not been tested on macOS and Linux. On first use, check that the board's "Open now" button works. If it does not, tell the user that only the inbox method will be used.
 
@@ -47,6 +47,8 @@ The board loads the file for the saved language; if there is none, for the brows
 
 ### Releasing
 
+- Keep the rule sections of `SKILL.md` first and "First actions" and after last: after a compaction Claude Code brings back only about its first 20,000 characters.
+- After editing the hooks in `SKILL.md`, run `node "<skill>/server/skill-hooks.test.mjs"` with the Bash tool (in PowerShell, `bash` can be WSL and the test fails).
 - Do not include `*.bak-*` files. They are pre-edit versions and still hold personal paths and URLs.
 - Do not write personal paths, personal artifact URLs, or personal project names in skill files. Keep such values where each PC has its own, such as the registry and app settings.
 - Not tested (2026-11-24): the whole "First install" on a new PC, and link opening on macOS and Linux.

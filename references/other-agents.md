@@ -8,9 +8,9 @@ Read this file **instead of** `SKILL.md` when you are not Claude Code in the Cla
 
 | Role | Codex | Gemini (Antigravity, `agy`) |
 |---|---|---|
-| Start this mode | `$set-orchestration` | `/set-orchestration`, or ask for the skill by name |
-| Hand off a task | `spawn_agent` (set model and effort) | `define_subagent`, then `invoke_subagent` |
-| Follow up with the same agent | `send_input` or the current equivalent | `send_message` |
+| Start this mode | `$set-orchestration:set-orchestration`, or type `$set` and choose it from the list | `/set-orchestration`, or ask for the skill by name |
+| Hand off a task | `spawn_agent` (set model and effort; if it has `fork_turns`, pass `none`) | `define_subagent`, then `invoke_subagent` |
+| Follow up with the same agent | `followup_task` (older tool set: `send_input`); `send_message` does not wake an idle agent | `send_message` |
 | Collect the result | `wait_agent` | It arrives as a message |
 | Wake up on a board request | `BOARD wait` queues a message for this thread by itself (`codex queue`) | `BOARD wait` as a background `run_command`; its end is the signal |
 
@@ -34,7 +34,7 @@ If the mode is already on, only show the status again.
 2. `BOARD register "<absolute project folder>"`. Note `id`. If `BOARD get projects/<id>` has no `owners`, set the project doc defaults from "Registration" in `references/board.md`, with this host's name (Codex or Gemini) in place of Claude in `owners`.
 3. `BOARD list cards <id>`: pick up cards in `doing` and check whether their work is finished.
 4. Start `BOARD wait <id>` in the background. If requests are already there it prints them at once; handle them first.
-5. Map the tiers to the models this host's subagent tool offers now: top = strongest, mid = default for real work, low = fastest and cheapest. Take the names from the tool's own options, not from memory. Codex can also separate tiers by effort. If there are fewer choices than tiers, map two tiers to one model and say so.
+5. Map the tiers to the models this host's subagent tool offers now: top = strongest, mid = default for real work, low = fastest and cheapest. Take the names from the tool's own options, not from memory. Codex can also separate tiers by effort. Always pass the model: starting this mode is the user's request for it. If there are fewer choices than tiers, map two tiers to one model and say so.
 6. Show the status table, the tier mapping and the board address, and say the mode is on. Open the address in the default browser (Windows `start`, macOS `open`, Linux `xdg-open`).
 
 The host may ask the user to approve these commands. The board needs to listen on 127.0.0.1 and write to `~/.agents/orchestration-board/`, so a sandbox that blocks either one must be approved for it. Never switch approvals off to avoid the question; if it is refused, tell the user once and work without the board.
@@ -55,20 +55,21 @@ Before handing off, create the card or move it to `doing`. When the result has p
 
 ## Writing to the board
 
-Follow "db schema" and "Card writing rules" in `references/board.md`; the fields are the same. Where that file says `ArtifactData`, use:
+Follow "db schema" and "Card writing rules" in `references/board.md`; the fields are the same. Where that file uses an artifact tool, use:
 
 - Read: `BOARD list cards <project id>`, `BOARD get cards/<card id>`
 - Write: put the changed fields in a UTF-8 JSON file, then `BOARD update cards/<card id> <file>` (new card: `BOARD set …`). Pass a file, not inline JSON: shells break quotes and non-English text
 - Pictures for review: `BOARD image <file>` prints the value to put in the card's images
 - Undelivered decisions: in `BOARD list cards`, cards that have `decidedAt` but no `decisionQueuedAt`
 - Skip push notifications, `sessions` docs and `projects/<id>.orchestrator`. They hold Claude app session ids
+- Web work that needs sign-in or consent: `references/web-login.md` applies, with this host's own browser tool instead of Claude in Chrome (the user signs in in the browser that tool uses). With no browser tool, ask the user on the board to do that step
 
 ## Board requests
 
 When the wait ends, it has printed the request file paths.
 
 1. Read the lines above `--- Sub-session brief ---` in each file. The first line tells the kind; handle it as in "Inbox handling" in `references/board.md`. A request pressed on the board is work the user already agreed to: start without asking again.
-2. For a hand-off, give the subagent the file path and tell it to follow the brief in it.
+2. For a hand-off, tell the subagent to follow the brief in `done/<file name>` (or `new/<file name>` if it is not there yet), with absolute paths. Step 3 moves the file.
 3. `BOARD ack <project id> <file name>` for each handled file, then **start `BOARD wait <project id>` again**. Without it the board's buttons reach nobody. Check that a wait is running before you end any turn.
 
 "Have the main session reread the skill rules." means: read this file again.
@@ -81,5 +82,6 @@ When the user ends the mode, write unfinished work to the cards, stop the wait, 
 
 - The rules here are instructions only. The hooks in `SKILL.md` that block mistakes run only in Claude.
 - The board opens only on this computer. It has no phone access.
-- "Open now", "Open owner session" and choosing the main session on the board are Claude app features and stay hidden.
+- "Open now", "Open handling session" and choosing the main session on the board are Claude app features and stay hidden.
 - The Claude board and this board keep separate cards, even for the same folder.
+- Skydive (ChatGPT desktop app) can be started only by the user. If a step needs it, ask on the board and let the user run it.

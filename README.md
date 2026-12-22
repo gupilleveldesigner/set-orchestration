@@ -8,7 +8,7 @@ English | [한국어](README.ko.md)
 npx skills add gupilleveldesigner/set-orchestration
 ```
 
-Then type `/set-orchestration` in a session.
+Then open your project folder in the Claude desktop app (Code tab) and type `/set-orchestration`.
 
 ![Orchestration board: sub-session states change as work moves through the lanes](docs/board-demo.gif)
 
@@ -17,7 +17,7 @@ Then type `/set-orchestration` in a session.
 - Starts a new sub-session for each task, and sends follow-ups to the sub-session that already has the context.
 - Picks a model tier and effort per task. Sub-sessions use the main session's model by default; only narrow, easy-to-check work goes to a cheaper model, and the status table shows which model each session runs.
 - Reads the actual files before reporting, even when a sub-session says "done".
-- Compacts the board-connected main session by itself when it sits idle with 100,000+ tokens, about 5 minutes before its 1-hour prompt cache expires (`hooks/idle-compact.ts`, Claude Code 2.1.286 or later). Other sessions are not touched.
+- Compacts the board-connected main session by itself when it sits idle with 160,000+ tokens, about 5 minutes before its 1-hour prompt cache expires (`hooks/idle-compact.ts`, Claude Code 2.1.286 or later). Other sessions are not touched.
 - Archives sub-sessions whose output is verified and that have nothing left to do, to free memory.
 - Registers the project on an **orchestration board** (a Claude artifact): add cards, make decisions, and the orchestrator picks them up from its inbox.
 
@@ -29,13 +29,14 @@ The same skill also runs a Codex or Gemini (Antigravity CLI, `agy`) session as t
 git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration
 ```
 
-Start it with `$set-orchestration` in Codex or `/set-orchestration` in Antigravity. The rules are in `references/other-agents.md`. The local board opens only on your own computer, keeps its cards apart from the Claude board, and has no buttons for opening Claude sessions. The Claude hooks that block mistakes do not run there. Not tested yet: a full working session in either tool, and waking Codex from a board request.
+Start it in Codex by typing `$set` and choosing it from the list (full name: `$set-orchestration:set-orchestration`), or with `/set-orchestration` in Antigravity. The rules are in `references/other-agents.md`. The local board opens only on your own computer, keeps its cards apart from the Claude board, and has no buttons for opening Claude sessions. The Claude hooks that block mistakes do not run there. Not tested yet: a full working session in either tool, and waking Codex from a board request.
 
 ## Requirements
 
 - **Claude desktop app (Windows/macOS), Code tab**: local sessions on your own machine. This is the main tested setup.
 - **Cloud sessions (claude.ai/code)**: sub-sessions run in their own containers, so results are checked from the pushed work branch. Archiving returns the container; unpushed work is lost.
 - The Claude terminal CLI (`claude`) and the VS Code / JetBrains extensions lack the tools for starting and messaging sessions. The skill says so and stops.
+- **Node.js 18 or later**: runs the skill's hooks, the registration script and the board's launcher.
 - Usage: many small tasks cost more than one session (each sub-session reloads the system prompt and tools, and verification rereads files). Long, large tasks can cost about the same or less because each context stays small. Parallel sessions reach rate limits sooner.
 
 ## Install
@@ -83,7 +84,7 @@ The skill's instructions are in English. The board can be shown in English, Kore
 
 - `npx skills update set-orchestration` if installed with `npx skills`.
 - `/set-orchestration update`, or `git -C ~/.claude/skills/set-orchestration pull`, if cloned with git.
-- Uninstall: delete the `set-orchestration` skill folder.
+- Uninstall: delete the `set-orchestration` skill folder and, if you set up the board, remove the `board-launcher` entry from `claude_desktop_config.json`. Board records stay in `~/.claude/board-*` (Codex and Gemini: `~/.agents/orchestration-board/`).
 
 ## License
 

@@ -2,7 +2,7 @@
 
 Use this when the user hands off work to alternate production and review, as in "run it until everything passes". Before starting the loop, create a log file with the items below, and add one line per round.
 
-Keep the log file in the project folder (for example `<project output folder>/loops/YYYY-MM-DD-<name>.md`). If it is in a session temp folder (scratchpad), it disappears on reboot or cleanup, and other sessions cannot find it.
+Keep the log file at `~/.claude/board-worklog/<project id>/loop-YYYY-MM-DD-<name>.md` (the hook in `SKILL.md` blocks the main session from writing in the project folder). If it is in a session temp folder (scratchpad), it disappears on reboot or cleanup, and other sessions cannot find it.
 
 ## What to write at the start
 

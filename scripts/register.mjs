@@ -22,7 +22,7 @@ const norm = (p) => resolve(p).replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowe
 let reg = { schema: 1, boardUrl: '', projects: {} };
 if (existsSync(REGISTRY)) {
   try { reg = JSON.parse(readFileSync(REGISTRY, 'utf8').replace(/^﻿/, '')); }
-  catch { die('Could not read the registry (JSON error): ' + REGISTRY + '. Fix it and run again. It was not overwritten.'); }
+  catch (e) { die('Could not read the registry ' + REGISTRY + ' (' + e.message + '). Fix it and run again. It was not overwritten.'); }
   if (!reg || typeof reg !== 'object') die('Invalid registry format: ' + REGISTRY);
   if (!reg.projects || typeof reg.projects !== 'object') reg.projects = {};
 }

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = resolve(SELF, '../..');
-const HOME = process.env.BOARD_HOME || join(homedir(), '.agents', 'orchestration-board');
+const HOME = process.env.BOARD_HOME = resolve(process.env.BOARD_HOME || join(homedir(), '.agents', 'orchestration-board'));
 const PORT = Number(process.env.BOARD_PORT) || 17843;
 const URL_ = `http://127.0.0.1:${PORT}`;
 const DB = join(HOME, 'db.json'), BLOBS = join(HOME, 'images');
@@ -66,20 +66,27 @@ async function serve() {
   mkdirSync(BLOBS, { recursive: true });
   const { postToInbox } = await import('./server.mjs');
   let db = { cards: {}, sessions: {}, projects: {} };
-  if (existsSync(DB)) { try { db = { ...db, ...readJson(DB) }; } catch { die('Could not read ' + DB + ' (JSON error). Fix it and start again. It was not overwritten.'); } }
+  // Read again before each use: a second server on another BOARD_PORT may have saved cards to the same file.
+  const load = () => {
+    if (existsSync(DB)) try { db = { ...db, ...readJson(DB) }; } catch (e) { throw new Error('Could not read ' + DB + ' (' + e.message + '). Fix it and try again. It was not overwritten.'); }
+    return db;
+  };
+  load();
   const live = new Set();
   const event = () => 'data: ' + JSON.stringify(db) + '\n\n';
   const write = ({ op, path, data }) => {
+    load();
     const [c, id] = splitPath(path), old = Object.hasOwn(db[c], id) ? db[c][id] : null;
     if (op !== 'set' && !old) throw new Error('No such doc: ' + path);
     if (op !== 'delete' && (!data || typeof data !== 'object' || Array.isArray(data))) throw new Error('Data must be a JSON object.');
     const next = { ...db, [c]: { ...db[c] } };
     if (op === 'delete') delete next[c][id];
-    else if (op === 'set' || op === 'update') next[c][id] = op === 'set' ? data : { ...old, ...data };
+    // {"__delete__": true} as a value removes that field, as on the Claude board (references/board.md).
+    else if (op === 'set' || op === 'update') next[c][id] = Object.fromEntries(Object.entries(op === 'set' ? data : { ...old, ...data }).filter(([, v]) => v?.__delete__ !== true));
     else throw new Error('Unknown op.');
     // shortcut: the whole file is rewritten and resent on every change, move to per-doc files past a few thousand cards.
-    writeFileSync(DB + '.tmp', JSON.stringify(next, null, 1), 'utf8');
-    renameSync(DB + '.tmp', DB);
+    writeFileSync(`${DB}.${process.pid}.tmp`, JSON.stringify(next, null, 1), 'utf8');
+    renameSync(`${DB}.${process.pid}.tmp`, DB);
     db = next;
     for (const r of live) r.write(event());
     return { ok: true };
@@ -106,8 +113,9 @@ async function serve() {
       if (path === '/') return send(200, 'text/html; charset=utf-8', PAGE + readFileSync(join(ROOT, 'assets/board.html'), 'utf8') + '</body></html>');
       if (path === '/shim.js') return send(200, 'text/javascript; charset=utf-8', SHIM);
       if (path === '/api/ping') return json(200, { board: 'set-orchestration', home: HOME });
-      if (path === '/api/db') return json(200, db);
+      if (path === '/api/db') return json(200, load());
       if (path === '/api/events') {
+        load();
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
         res.write(event()); live.add(res); return req.on('close', () => live.delete(res));
       }
@@ -137,9 +145,9 @@ const box = (id) => { if (!ID_RE.test(id || '')) die('Give the project id.'); re
 const waiting = (id) => { const d = join(box(id), 'new'); if (!existsSync(d)) die('Project is not registered: ' + id); return readdirSync(d).filter((f) => f.endsWith('.md') && !f.startsWith('.')).sort().map((f) => join(d, f)); };
 
 async function start() {
-  const up = () => api('/api/ping').then((p) => p.board === 'set-orchestration', () => false);
+  const up = () => api('/api/ping').then((p) => p.board === 'set-orchestration' && p.home === HOME, () => false);
   if (!(await up())) {
-    spawn(process.execPath, [SELF, 'serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    spawn(process.execPath, [SELF, 'serve'], { cwd: homedir(), detached: true, stdio: 'ignore', windowsHide: true }).unref();
     for (let i = 0; i < 25 && !(await up()); i++) await sleep(200);
     if (!(await up())) die(`The board server did not start. See why with: node "${SELF}" serve`);
   }
