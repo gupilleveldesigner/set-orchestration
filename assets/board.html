@@ -1,5 +1,5 @@
 <title>Orchestration Board</title>
-<meta name="board-version" content="2026-12-18h">
+<meta name="board-version" content="2026-12-22">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -264,7 +264,7 @@ button { cursor: pointer; }
         <button class="btn ghost sm" id="pset" type="button" hidden>Project settings</button>
         <button class="btn ghost sm" id="paudit" type="button" hidden title="Asks the main session to check every card in this project against its real state. It does not start or hand off any session">Audit all cards</button>
         <span id="pauditat" class="hint"></span>
-        <button class="btn ghost sm" id="preload" type="button" hidden title="Press after editing or updating the skill. The running main session re-reads the skill rule files and works by the new rules">Apply new rules to main session</button>
+        <button class="btn ghost sm" id="preload" type="button" hidden title="Press after editing or updating the skill. Every main session on this computer re-reads the skill rule files and works by the new rules">Apply new rules to all main sessions</button>
         <button class="btn ghost sm" id="prearm" type="button" hidden title="Press when board requests go unanswered. Opens the main session and copies a request that sets its inbox wait again">Set inbox wait again</button>
         <span id="porch"></span>
         <select id="porchsel" hidden aria-label="Choose main session" title="Makes one of this project's sessions the main session"></select>
@@ -398,6 +398,8 @@ const tierOf = (t) => TIER_OLD[t] || t;
 const LANE_EN = { todo: 'To do', doing: 'In progress', decide: 'Needs my decision', done: 'Done' };
 const TIERS = ['top', 'mid', 'low'], EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const proj = () => projects.find((p) => p.id === pid) || null;
+/* 로컬 보드(server/local-board.mjs)에서는 Claude 앱 대신 명령줄 도구를 쓴다 */
+const LOCAL = window.BOARD_LOCAL, TOOL = LOCAL || 'ArtifactData tool';
 /* 보드 주소는 페이지에 적지 않는다. 등록 절차가 projects/<id>.boardUrl에 적어 둔 값을 지시문에 넣는다 */
 const boardUrl = () => (proj() && proj().boardUrl) || 'boardUrl in the registry (~/.claude/board-projects.json)';
 const strs = (v, d) => (Array.isArray(v) && v.length ? v.map(String) : d);
@@ -709,7 +711,7 @@ function cardNode(c) {
   const acts = el('div', { class: 'acts' }, sel);
   if (live) {
     acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has('top:' + c.id), title: inboxOK ? tr('Puts a request in the main session\'s inbox. It starts work right away without asking again') : tr('Copies a request to paste into the main session'), onclick: () => handoffTop(c) }, inboxOK ? tr('Hand to main session (inbox)') : tr('Hand to main session')));
-    acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), title: tr('Opens a standalone session in the Claude app with the brief filled in'), onclick: (e) => handoff(c, e.currentTarget) }, hostOK ? tr('Open now') : tr('Open via link')));
+    if (!LOCAL) acts.append(el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), title: tr('Opens a standalone session in the Claude app with the brief filled in'), onclick: (e) => handoff(c, e.currentTarget) }, hostOK ? tr('Open now') : tr('Open via link')));
     const sb = sessBtn(c);
     if (sb) acts.append(sb);
   }
@@ -1027,7 +1029,7 @@ function renderDetail() {
     histBox(c),
     el('div', { class: 'acts' }, sel,
       live ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has('top:' + c.id), onclick: () => handoffTop(c) }, inboxOK ? tr('Hand to main session (inbox)') : tr('Hand to main session')) : null,
-      live ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), onclick: () => { closeDetail(); handoff(c); } }, hostOK ? tr('Open now') : tr('Open via link')) : null,
+      live && !LOCAL ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), onclick: () => { closeDetail(); handoff(c); } }, hostOK ? tr('Open now') : tr('Open via link')) : null,
       live ? sessBtn(c) : null,
       canWrite ? el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); openForm(c); } }, tr('Edit')) : null,
       el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); focusCard(c.id); } }, tr('Show on board'))));
@@ -1088,7 +1090,7 @@ function buildPrompt(c, short, mode) {
   }
   L.push('');
   L.push('Writing to the board');
-  L.push('- Board: ' + boardUrl() + ' (ArtifactData tool, doc cards/' + c.id + ', project ' + pid + ')');
+  L.push('- Board: ' + boardUrl() + ' (' + TOOL + ', doc cards/' + c.id + ', project ' + pid + ')');
   L.push(mode === 'child'
     ? '- The card was already moved to doing when it was put in the inbox. The main session writes lane and session; leave them.'
     : '- When you start, first set lane to "doing" and session to this session\'s name. The board only opened a link; it did not move the card.');
@@ -1101,7 +1103,7 @@ function buildPrompt(c, short, mode) {
   /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
   /* 하위 보고는 총괄 세션 컨텍스트에 그대로 쌓이므로 짧게 받는다 */
   L.push('- Keep the final report within 5 lines: result, output paths, what I should check. Put the detailed history in the handoff file below.');
-  L.push('- Handoff file ~/.claude/board-worklog/' + pid + '/' + c.id + '.yaml: if it exists, read it before working; reread the structure of what you change at that time. Overwrite this file each time you finish a piece of work (create the folder if missing). Its fields are files (target files), structure (structure to know when changing), decided (settled decisions), rejected (rejected options and why), todo (remaining work), caution (cautions), base (starting point: commit hash, or the backup file name without git), changed (changed files and size), checks (checks run and results). Keep each field short. Follow-ups on this card go to a new session that reads only this file.');
+  L.push('- Handoff file ' + (LOCAL ? '~/.agents/orchestration-board' : '~/.claude') + '/board-worklog/' + pid + '/' + c.id + '.yaml: if it exists, read it before working; reread the structure of what you change at that time. Overwrite this file each time you finish a piece of work (create the folder if missing). Its fields are files (target files), structure (structure to know when changing), decided (settled decisions), rejected (rejected options and why), todo (remaining work), caution (cautions), base (starting point: commit hash, or the backup file name without git), changed (changed files and size), checks (checks run and results). Keep each field short. Follow-ups on this card go to a new session that reads only this file.');
   const o = orch(), side = pj && pj.sidebarGroup;
   if (mode === 'child') {
     L.push('');
@@ -1144,7 +1146,7 @@ function topRequest(c) {
     'Hand off one board card to a sub-session.',
     '- Project: ' + pid,
     '- Card language: ' + CARD_LANG,
-    '- Board: ' + boardUrl() + ' (ArtifactData tool, doc cards/' + c.id + ')',
+    '- Board: ' + boardUrl() + ' (' + TOOL + ', doc cards/' + c.id + ')',
     '- Card: ' + c.title,
     c.route && c.route.by === 'user' && c.route.tier ? '- Routing pinned: tier ' + tierOf(c.route.tier) + (c.route.effort ? ', effort ' + c.route.effort : '')
       : '- No routing pin: if the work needs the priciest model (top tier), do not start; move the card to decide and ask permission to proceed.',
@@ -1362,7 +1364,7 @@ function decisionRequest(c, text) {
     DECISION_HEAD,
     '- Project: ' + pid,
     '- Card language: ' + CARD_LANG,
-    '- Board: ' + boardUrl() + ' (ArtifactData tool, doc cards/' + c.id + ')',
+    '- Board: ' + boardUrl() + ' (' + TOOL + ', doc cards/' + c.id + ')',
     '- Card: ' + c.title + ' (id ' + c.id + ')',
     '- Decided on: ' + (c.decidedAt || today()),
     c.note ? '- Card note: ' + c.note : null,
@@ -1469,7 +1471,7 @@ async function auditAll() {
     'Audit all board cards.',
     '- Project: ' + pid,
     '- Card language: ' + CARD_LANG,
-    '- Board: ' + boardUrl() + ' (ArtifactData tool, cards whose project is ' + pid + ')',
+    '- Board: ' + boardUrl() + ' (' + TOOL + ', cards whose project is ' + pid + ')',
     '- Do not start sessions or hand off new work. Move cards that need work to decide and ask.'
   ].join('\n');
   await askOrch('audit', req, tr('Audit request'), tr('"Last audit" on this line updates when it finishes.'));
@@ -1477,8 +1479,16 @@ async function auditAll() {
 /* 새 규칙 적용: 이미 켜진 총괄 세션은 스킬을 부를 때 읽은 규칙을 그대로 쓰므로, 우편함으로 다시 읽게 한다 */
 async function reloadRules() {
   if (!pid || opening.has('reload')) return;
-  await askOrch('reload', ['Have the main session reread the skill rules.', '- Project: ' + pid].join('\n'),
-    tr('Rule reload request'), tr('If that session is idle, it re-reads the rules shortly.'));
+  const req = (id) => ['Have the main session reread the skill rules.', '- Project: ' + id].join('\n');
+  if (!mcp || !inboxOK) return askOrch('reload', req(pid), tr('Rule reload request'), '');
+  const sent = [], missed = [];
+  opening.add('reload'); render();
+  for (const p of projects) {
+    try { await mcp.callTool(HOST, 'post_to_inbox', { cardId: 'reload', request: req(p.id), project: p.id }); sent.push(p.name || p.id); }
+    catch (e) { if (e && e.code === 'server_not_connected') inboxOK = false; missed.push(p.name || p.id); }
+  }
+  opening.delete('reload'); render();
+  toast((sent.length ? tr('Rule reload requests delivered: ') + sent.join(', ') + tr('. Sessions that are idle re-read the rules shortly; the others do on their next turn.') : '') + (missed.length ? tr(' Not delivered (no registration on this computer): ') + missed.join(', ') : ''));
 }
 /* Set inbox wait again: a main session whose wait ended cannot be woken through the inbox, so copy a request and open that session */
 async function rearmWait() {

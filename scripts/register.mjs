@@ -62,7 +62,7 @@ if (!id) {
 }
 // After the board is first published, record its URL in the registry (references/board-setup.md, "First install").
 const boardUrl = opt('--board-url');
-if (boardUrl !== undefined && !String(boardUrl).startsWith('https://claude.ai/')) die('The board URL must start with https://claude.ai/.');
+if (boardUrl !== undefined && !/^(https:\/\/claude\.ai\/|http:\/\/127\.0\.0\.1:\d+\/)/.test(boardUrl)) die('The board URL must start with https://claude.ai/ (or be a local board, http://127.0.0.1:<port>/).');
 const urlChanged = boardUrl !== undefined && reg.boardUrl !== boardUrl;
 if (urlChanged) reg.boardUrl = boardUrl;
 if (created || urlChanged) save();

@@ -21,11 +21,21 @@ Then type `/set-orchestration` in a session.
 - Archives sub-sessions whose output is verified and that have nothing left to do, to free memory.
 - Registers the project on an **orchestration board** (a Claude artifact): add cards, make decisions, and the orchestrator picks them up from its inbox.
 
+## Codex and Gemini
+
+The same skill also runs a Codex or Gemini (Antigravity CLI, `agy`) session as the orchestrator. It uses that tool's subagents and a local copy of the board at `http://127.0.0.1:17843/` (Node.js 18 or later, no extra packages).
+
+```bash
+git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration
+```
+
+Start it with `$set-orchestration` in Codex or `/set-orchestration` in Antigravity. The rules are in `references/other-agents.md`. The local board opens only on your own computer, keeps its cards apart from the Claude board, and has no buttons for opening Claude sessions. The Claude hooks that block mistakes do not run there. Not tested yet: a full working session in either tool, and waking Codex from a board request.
+
 ## Requirements
 
 - **Claude desktop app (Windows/macOS), Code tab**: local sessions on your own machine. This is the main tested setup.
 - **Cloud sessions (claude.ai/code)**: sub-sessions run in their own containers, so results are checked from the pushed work branch. Archiving returns the container; unpushed work is lost.
-- The terminal CLI (`claude`) and the VS Code / JetBrains extensions lack the tools for starting and messaging sessions. The skill says so and stops.
+- The Claude terminal CLI (`claude`) and the VS Code / JetBrains extensions lack the tools for starting and messaging sessions. The skill says so and stops.
 - Usage: many small tasks cost more than one session (each sub-session reloads the system prompt and tools, and verification rereads files). Long, large tasks can cost about the same or less because each context stays small. Parallel sessions reach rate limits sooner.
 
 ## Install
@@ -67,7 +77,7 @@ The skill's instructions are in English. The board can be shown in English, Kore
 
 ## Orchestration board
 
-`assets/board.html` is a card board for handing out work and making decisions. Its buttons call a local launcher server (`server/server.mjs`, MCP). One-time per-PC setup is in `references/board.md` → "처음 설치" (first install). Fresh-PC setup and link opening on macOS/Linux are not tested yet.
+`assets/board.html` is a card board for handing out work and making decisions. Its buttons call a local launcher server (`server/server.mjs`, MCP). One-time per-PC setup is in `references/board-setup.md` → "First install". Fresh-PC setup and link opening on macOS/Linux are not tested yet.
 
 ## Update and uninstall
 
