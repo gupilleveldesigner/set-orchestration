@@ -85,3 +85,4 @@ When the user ends the mode, write unfinished work to the cards, stop the wait, 
 - "Open now", "Open handling session" and choosing the main session on the board are Claude app features and stay hidden.
 - The Claude board and this board keep separate cards, even for the same folder.
 - Skydive (ChatGPT desktop app) can be started only by the user. If a step needs it, ask on the board and let the user run it.
+- `/set-orchestration promote` (splitting work off into its own main session) works only in the Claude app. If asked for it, say so and do not turn the mode on.
