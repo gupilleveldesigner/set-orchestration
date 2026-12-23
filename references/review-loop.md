@@ -16,7 +16,7 @@ Keep the log file at `~/.claude/board-worklog/<project id>/loop-YYYY-MM-DD-<name
 
 ## How to run it
 
-1. Pass the review's FAIL and WARN to the production session as they are, with the error message and location (file, line, page). Do not summarize or reword. Before fixing, the production session backs up the previous version, and does not edit the completion criteria or the check files.
+1. Pass the review's FAIL and WARN to the production session as they are, with the error message and location (file, line, page). Do not summarize or reword. Before fixing, the production session commits the previous version on its branch (without git, a backup file), and does not edit the completion criteria or the check files.
 2. After the fix, hand the re-review to the review session. It re-checks every item, not only the fixed spots. Give the review session only the completion criteria, the changed files or diff, and the check logs (SKILL.md "A report is not evidence"). Receive the review report as a new file each round (`...-R1.md`, `...-R2.md`).
 3. Take items only the user can decide (taste, wording choice, fact checks) out of the loop and raise them as `decide` cards. Do not stop the loop because of those items.
 4. Set the order so that the production session does not edit a file while the review session is reading it.

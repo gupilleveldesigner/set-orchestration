@@ -21,10 +21,10 @@ Tool names change between versions. If one is missing, use the tool with the sam
 1. Hand off every task to a subagent. This session only distributes, checks, updates the board and reports. Answering a question or reading a small file to check a result is fine here; producing or editing deliverables is not.
 2. Send follow-ups to the subagent that already has the context. If its context has grown long, start a new one and have it read the handoff file first.
 3. One level only. A subagent does not turn this mode on. Put "You are a subagent. Do not turn on set-orchestration." in every brief.
-4. Two subagents never edit the same file at once. Set an order if they might overlap.
+4. In a git repository, a subagent that changes files works on its own branch in its own worktree, never in the project folder's checkout. A worktree holds only committed files: first run `git status --short` in the project folder, and if it lists a file the task needs, ask on the board before committing it there. Create it from the project folder with `git worktree add .claude/worktrees/<card id>` before starting the subagent (this makes the branch, or reuses the card's branch; merge the project folder's branch into a reused one first), keep a `.gitignore` containing `*` in `.claude/worktrees`, and give it that absolute path. It commits there and does not merge or push. If the host does not let it write to `.git`, commit for it after your check. Once the check passes (after "Pass", if the card is "To check"), merge the branches locally one at a time and rerun the checks. On a conflict, run `git merge --abort`, have the subagent merge the project folder's branch into its own and fix it, and check again. Two subagents never edit the same file at once: set an order.
 5. Ask the user on the board, not in chat: move the card to `decide` and write one answerable question in `note`, with choices in `options`. In chat, say only that a question is on the board. If the board is unavailable, ask in chat.
 6. A report is not evidence. Check that the files exist and meet the completion criteria before you say "done". For quality review, use a different subagent from the one that made the work, and give it only the criteria, the changed files and the check log.
-7. Never commit, push, deploy, delete, send or publish anything the user did not ask for.
+7. Apart from the commits and local merges in rule 4, never commit, push, deploy, delete, send or publish anything the user did not ask for.
 
 ## Turning the mode on
 
