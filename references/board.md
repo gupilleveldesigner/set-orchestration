@@ -129,7 +129,7 @@ When the user presses "Hand to main session" or "Submit decision" on the board, 
    - If the first line is the skill-rules reread, instead of steps 3 to 5 call the `Skill` tool with `set-orchestration` (not `Read`: only this replaces the copy that comes back after a compaction), and reread every `references/*.md` that has been read in this conversation. If it differs from the older rules left in this conversation, the new file wins. If this conversation read the rule files after the time in the request's file name (UTC), skip the rereading; reread once for several such requests. Say in one line "Reread the skill rules" and go to step 6.
    - If the request has a `- Card language: <language>` line, write the text you put on cards for this request (title, note, detail, review, questions, options) and the language line of the sub-session brief in that language. Reports to the user stay in the language the user uses.
 3. **Check the card**: Read `cards/<card id>` from the db.
-   - If the card does not exist or its `lane` is `done`, tell the user.
+   - If the card does not exist, its `lane` is `done`, or its `project` is another project (it was split off), do not run it and tell the user.
    - If it is a hand-off request but the card is already `doing` and has a `session`, it is a duplicate. Do not run it again; put "Already in progress by <name>" at the start of `note`.
 4. **Hand off the work**
    - **Pressing it on the board is consent to proceed.** If the user handed off a card or pressed a decision on the board, start right away without asking again. Do not post a proposal card (`own_initiative`) or ask back in chat. All of the user's decisions must finish inside the board.

@@ -68,6 +68,7 @@ Naming the mode directly ("orchestration mode") also turns it on. Generic reques
 | "status" | Rereads sub-session states and shows the table |
 | "clean up" | Archives verified sub-sessions with nothing left to do |
 | "tell <name> to …" | Sends a follow-up to the existing sub-session |
+| "split <work> off" | Gives work that has its own folder its own board project and main session, and moves its cards there |
 | `/set-orchestration end` | Turns the mode off, stops the inbox wait, offers to archive finished sub-sessions |
 | `/set-orchestration delete [project id]` | Removes a project's cards and records from the board (asks once; project files are untouched) |
 
