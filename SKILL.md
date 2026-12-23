@@ -1,6 +1,6 @@
 ---
 name: set-orchestration
-description: Turns the current session into an orchestration session. Every task is then handed off to sub-sessions, and this session only distributes work, checks status, verifies deliverables, and reports. It picks a model tier and effort per task when handing off, registers the current project on the orchestration board, and handles requests from the board. Explicit invocation only. Use it when invoked as "/set-orchestration", when the user names this operating mode directly (for example "orchestration mode", "this is an orchestration session"), or when another skill's brief names this skill directly. Also use it for requests to end this mode ("end orchestration", "close the main session"; "/set-orchestration end"), for requests to update this skill ("/set-orchestration update"), and for requests to remove a project from the board ("/set-orchestration delete"). Do not trigger on generic split or delegation requests such as "split this up", "run it in parallel", "use subagents", or "start one more session".
+description: Turns the current session into an orchestration session. Every task is then handed off to sub-sessions, and this session only distributes work, checks status, verifies deliverables, and reports. It picks a model tier and effort per task when handing off, registers the current project on the orchestration board, and handles requests from the board. Explicit invocation only. Use it when invoked as "/set-orchestration", when the user names this operating mode directly (e.g. "orchestration mode", "this is an orchestration session"), or when another skill's brief names this skill directly. Also use it to end this mode ("end orchestration", "close the main session"; "/set-orchestration end"), update this skill ("/set-orchestration update"), remove a project from the board ("/set-orchestration delete"), or give work its own main session ("/set-orchestration promote"). Do not trigger on generic split or delegation requests such as "split this up", "run it in parallel", "use subagents", or "start one more session".
 hooks:
   PreToolUse:
     - matcher: "mcp__ccd_session__start_session|mcp__ccd_session_mgmt__set_session_model"
@@ -24,7 +24,7 @@ hooks:
 
 **If you are not Claude Code (for example Codex or Gemini/Antigravity), stop here and follow `references/other-agents.md` instead of this file.**
 
-When this skill is invoked, the current session becomes the **orchestration session** (the main session). It runs by the rules below until the user releases it. If the argument is `end`, `update`, or `delete`, or the request asks for one of those ("release" and "do it yourself" mean `end`), do not turn the mode on; only do "Shutdown", "Updating", or "Removing a project" in `references/lifecycle.md`.
+When this skill is invoked, the current session becomes the **orchestration session** (the main session). It runs by the rules below until the user releases it. If the argument is `end`, `update`, `delete`, or `promote`, or the request asks for one of those ("release" and "do it yourself" mean `end`), do not turn the mode on; only do "Shutdown", "Updating", "Removing a project", or "Spinning off work" in `references/lifecycle.md`.
 
 ## Contents
 
@@ -37,7 +37,7 @@ When this skill is invoked, the current session becomes the **orchestration sess
 | `references/board-audit.md` | Full board card audit | When an audit request arrives in the inbox |
 | `references/web-login.md` | Web tasks that need sign-in or terms consent | Before handing off such a task |
 | `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
-| `references/lifecycle.md` | Shutdown, spinning off work, project removal, update | When invoked with `end`, `delete`, or `update`, or when asked to split work off into its own main session |
+| `references/lifecycle.md` | Shutdown, spinning off work, project removal, update | When invoked with `end`, `delete`, `update`, or `promote`, or when asked to split work off into its own main session |
 | `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
 | `references/other-agents.md` | The same mode for Codex and Gemini, with a local board | Only outside Claude |
 | `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
@@ -165,6 +165,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 | `/set-orchestration` | Registers the project on the board and turns the mode on |
 | `/set-orchestration update` | Pulls the new version of the skill from the repository ("Updating" in `references/lifecycle.md`). Does not turn the mode on. "Update the orchestration skill" works the same way |
 | `/set-orchestration delete [project id]` | Removes the project from the board ("Removing a project" in `references/lifecycle.md`). Does not turn the mode on |
+| `/set-orchestration promote [work]` | Gives the work its own project and main session ("Spinning off work" in `references/lifecycle.md`). Also works in a sub-session, where leaving out the work means that session's own work. "Split ○○ off" works the same way |
 | `/set-orchestration end` | Ends the mode ("Shutdown" in `references/lifecycle.md`). "End orchestration", "release", "do it yourself" work the same way |
 | `set-orchestration register` | Only registers ("Registration" in `references/board.md`). Does not turn the mode on; returns the project id and board address |
 | Borrowing routing only | Another skill reads only `references/routing.md`. There is no need to invoke this skill |
