@@ -1,5 +1,5 @@
 <title>Orchestration Board</title>
-<meta name="board-version" content="2026-12-22d">
+<meta name="board-version" content="2026-12-23">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -1103,7 +1103,7 @@ function buildPrompt(c, short, mode) {
   /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
   /* 하위 보고는 총괄 세션 컨텍스트에 그대로 쌓이므로 짧게 받는다 */
   L.push('- Keep the final report within 5 lines: result, output paths, what I should check. Put the detailed history in the handoff file below.');
-  L.push('- Handoff file ' + (LOCAL ? '~/.agents/orchestration-board' : '~/.claude') + '/board-worklog/' + pid + '/' + c.id + '.yaml: if it exists, read it before working; reread the structure of what you change at that time. Overwrite this file each time you finish a piece of work (create the folder if missing). Its fields are files (target files), structure (structure to know when changing), decided (settled decisions), rejected (rejected options and why), todo (remaining work), caution (cautions), base (starting point: commit hash, or the backup file name without git), changed (changed files and size), checks (checks run and results). Keep each field short. Follow-ups on this card go to a new session that reads only this file.');
+  L.push('- Handoff file ' + (LOCAL ? '~/.agents/orchestration-board' : '~/.claude') + '/board-worklog/' + pid + '/' + c.id + '.yaml: if it exists, read it before working; reread the structure of what you change at that time. Overwrite this file each time you finish a piece of work (create the folder if missing). Its fields are files (target files), structure (structure to know when changing), decided (settled decisions), rejected (rejected options and why), todo (remaining work), caution (cautions), base (starting point: branch and commit hash, or the backup file name without git), changed (changed files and size), checks (checks run and results). Keep each field short. Follow-ups on this card go to a new session that reads only this file.');
   const o = orch(), side = pj && pj.sidebarGroup;
   if (mode === 'child') {
     L.push('');
@@ -1117,6 +1117,8 @@ function buildPrompt(c, short, mode) {
   L.push('');
   L.push('Constraints');
   L.push('- Working folder: ' + (folder() || 'unknown'));
+  /* 앱은 링크로 연 세션과 하위 세션을 기본으로 같은 폴더(지금 체크아웃된 브랜치)에 둔다 */
+  L.push('- Git (skip this line if your prompt has a "Shared folder:" line or a constraint below says to work in the working folder itself): if this work changes files in a git repository, never edit the working folder\'s own checkout. Unless you were started in or given your own worktree, make one first: in the working folder run git worktree add .claude/worktrees/' + c.id + ' (without -b, so this card\'s branch is reused if it exists; if the note or handoff file names another unmerged branch for this card, run git worktree add .claude/worktrees/<branch> <branch> instead; if git says it already exists or is in use, continue in that worktree; merge the working folder\'s branch into a reused branch before you start) and keep a .gitignore containing * in .claude/worktrees; in Claude Code, then call EnterWorktree with that path. Read the file paths above as paths inside your worktree (if the working folder is a subfolder of the repository, inside that same subfolder of the worktree). It holds only committed files: before editing, run in that same folder of your worktree, for each file this task needs, git cat-file --filters <the working folder\'s branch>:./<path> | diff -q --strip-trailing-cr - <working folder>/<path>. If it prints "differ", the working folder has uncommitted changes to that file: stop and report it. Commit on your branch before you report, and name the branch in note. Do not merge or push' + (mode === 'child' ? '; the main session merges after checking.' : ' unless I say so. Leave lane at "doing", not "done", until the branch is merged; ' + (o.id ? 'in your message, ask the main session to check and merge it.' : 'ask me in this chat, not on the board, whether to merge it.')));
   for (const x of strs(pj && pj.constraints, [])) L.push('- ' + x);
   return L.join('\n');
 }
@@ -1149,9 +1151,9 @@ function topRequest(c) {
     '- Board: ' + boardUrl() + ' (' + TOOL + ', doc cards/' + c.id + ')',
     '- Card: ' + c.title,
     c.route && c.route.by === 'user' && c.route.tier ? '- Routing pinned: tier ' + tierOf(c.route.tier) + (c.route.effort ? ', effort ' + c.route.effort : '')
-      : '- No routing pin: if the work needs the priciest model (top tier), do not start; move the card to decide and ask permission to proceed.',
+      : '- No routing pin: only if the skill requires permission for the tier you pick, do not start; move the card to decide and ask permission to proceed.',
     '- Handing it off from the board is consent to proceed. Start right away without a proposal card or a question in chat.',
-    '- If a sub-session or subagent already holds this work, continue it there; otherwise start a new one.',
+    '- If a sub-session or subagent already holds this work, continue it there, unless the pinned tier is above its model; otherwise start a new one.',
     '- Pass the brief below to the sub-session unchanged.',
     '',
     '--- Sub-session brief ---',
@@ -1369,7 +1371,7 @@ function decisionRequest(c, text) {
     '- Decided on: ' + (c.decidedAt || today()),
     c.note ? '- Card note: ' + c.note : null,
     w.length ? '- Cards waiting on this decision: ' + w.map((x) => x.title + ' (cards/' + x.id + ')').join(', ') : null,
-    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. A "Pass" on a "To check" card needs nothing more: move it to done. If I must open the new result myself to judge it, move it back to decide, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"].',
+    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. A "Pass" on a "To check" card needs only its unmerged branch merged, if it has one; then move it to done. If I must open the new result myself to judge it, move it back to decide, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"].',
     '',
     '--- User decision (verbatim) ---',
     text

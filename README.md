@@ -15,7 +15,8 @@ Then open your project folder in the Claude desktop app (Code tab) and type `/se
 ## What it does
 
 - Starts a new sub-session for each task, and sends follow-ups to the sub-session that already has the context.
-- Picks a model tier and effort per task. Sub-sessions use the main session's model by default; only narrow, easy-to-check work goes to a cheaper model, and the status table shows which model each session runs.
+- Picks a model tier and effort per task. Design, debugging and verification use the top model, even when the main session runs a cheaper one (that work then runs as a subagent, so the app shows no approval window). Narrow, easy-to-check work goes to a cheaper model, and the status table shows which model each session runs.
+- In a git repository, gives every sub-session that changes files its own branch and worktree, then merges the branch locally once the work passes its check. Pushing still needs your approval.
 - Reads the actual files before reporting, even when a sub-session says "done".
 - Compacts the board-connected main session by itself when it sits idle with 160,000+ tokens, about 5 minutes before its 1-hour prompt cache expires (`hooks/idle-compact.ts`, Claude Code 2.1.286 or later). Other sessions are not touched.
 - Archives sub-sessions whose output is verified and that have nothing left to do, to free memory.

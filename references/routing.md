@@ -8,7 +8,7 @@ These are the rules for deciding which model and effort to hand a sub-session of
 |---|---|---|
 | When starting a session | `model`, `effort` of `start_session` | Take effect only with `context: "fresh"`. `model` accepts only the same family as the main session or a cheaper one; `effort` accepts only the main session's level or lower |
 | After starting | `set_session_model`, `set_session_effort` | Apply from the next turn. If the value is more expensive than the main session, the app asks the user, even when the tool is in the permission allow list; so use them only at or below the main session |
-| When running a subagent | `model`, `effort` of `Agent` | `model` takes a family name (`"opus"`) and may be above the main session; the app does not ask. This is the only way to run above the main session ("Starting above the main session") |
+| When running a subagent | `model`, `effort` of `Agent` | `model` takes a family name (`"opus"`) and may be above the main session; the app does not ask. `agent()` in `Workflow` takes the same two. These are the only ways to run above the main session ("Starting above the main session") |
 
 `context: "fork"` uses the main session's model and effort as-is. So start work to be lowered as fresh, and write the brief so the work can be done from the brief alone.
 
@@ -18,13 +18,13 @@ Model ids are not written here. The models available differ by plan and app vers
 
 Stored tier values are `top`, `mid`, `low`; older boards may have stored `상`, `중`, `하`, which mean the same.
 
-- **top**: The model the main session had when the mode was turned on. Lowering the main session later does not lower top. While the main session is at top, do not specify `model`.
+- **top**: The model the main session had when the mode was turned on, or `opus` if that model is a cheaper family and Opus is available. Lowering the main session later does not lower top. While the main session is at top, do not specify `model`. While it is below top, name the `model` on every `start_session` except a cloud one, `mid` and `low` included: left out, the session silently runs on the main session's model.
 - **mid**: A family one step cheaper than top.
 - **low**: The cheapest family you can choose.
 
-Once when turning the mode on, map the tiers to models and write it on the declaration line (for example "top = this session's model, mid = …, low = …").
+Once when turning the mode on, map the tiers to models and write it on the declaration line (for example "top = opus, mid = …, low = …").
 
-- Top is the `model` returned by passing `"self"` to `get_session` when turning the mode on.
+- For top, read the main session's model by passing `"self"` to `get_session` when turning the mode on.
 - For mid and low, there is no way to check when turning the mode on. Use the model list written in the session environment notice, and write "provisional" on the declaration line.
 - After starting the first sub-session at that tier, check the actual value with `get_session`'s `model`. If it differs from the specified model (for example the app ignored it and it came up as top), fix the mapping and write the actual value in the status table.
 - If there is no model that fits mid or low, start that tier as top.
@@ -56,15 +56,31 @@ Higher wins.
 
 ## Starting above the main session
 
-`start_session` ignores a `model` or `effort` above the main session. When the tier needs one (for example the main session was lowered after the mode was turned on), do not ask the user, and do not tell the user that a higher model cannot be used. Hand the work to an `Agent` subagent: `subagent_type: "general-purpose"`, `model` = the tier's family name, `effort` if the tier sets one, and the brief as `prompt`. It runs on that model from its first turn, and the app shows no window. On the card write `route.via: "agent"`. Send follow-ups to the same subagent with `SendMessage`.
+`start_session` ignores a `model` or `effort` above the main session. That limit is on sessions, not on the work. When the tier needs a higher one, do not ask the user, say that it cannot be done, or advise raising the main session's model. Hand the work to an `Agent` subagent: `subagent_type: "general-purpose"`, `model` = the tier's family name, `effort` if the tier sets one, `isolation: "worktree"` if it changes files in a git repository ("Delegating new work" in `SKILL.md`), and the brief as `prompt`. It runs on that model from its first turn, and the app shows no window. On the card write `route.via: "agent"`. Send follow-ups to the same subagent with `SendMessage`.
 
-This also holds when the user says "session" ("run an Opus session for this"): what they asked for is the model. Say in one line that it runs as a subagent so that no approval window appears. Never start a waiting session and raise it with `set_session_model`: that is the call that shows the window, and the hook in `SKILL.md` blocks it. If the user wants a session of their own to open and steer, tell them to raise this main session's model in the app's model menu; after that `start_session` takes the higher model without a window.
+This also holds when the user says "session" ("run an Opus session for this"): what they asked for is the model. Say in one line which model runs the work, and that it runs as a subagent so that no approval window appears. Never start a waiting session and raise it with `set_session_model` or `set_session_effort`: those calls show the window, and the hook in `SKILL.md` blocks them.
 
-The permission for the most expensive family ("Top tier needs permission") applies here too.
+**Ultracode or multi-agent work** ("open sub-sessions and work with ultracode"): call `Workflow` from the main session, with the tier's `model` on every `agent()`. An agent that changes files also gets `isolation: "worktree"` and the branch line from "Branches and worktrees", with a different branch name for each agent (`<card id>-a`, `<card id>-b`); merge all of those branches. Subagents have no `Workflow`. No tool switches ultracode on in another session, and the word in a brief does not either; the user does it there by hand. If they want such sessions, start them with this line in each brief: "In every `Workflow`, set `model` to <the tier's family name> on each `agent()`." Then say in one line which model the sessions run on and which model their agents run on.
+
+The permission for the most expensive family ("Top tier needs permission") applies here too. Work the user has not ordered, such as a follow-up you thought of, is still only proposed: a board card (without a board, one line in chat), and the `Agent` after their yes. Verifying or escalating ordered work is not a proposal.
+
+**A place the user named where an `Agent` cannot run**: for the cloud, call `start_session` with `target: "cloud"` and no `model` or `effort`, which do not apply there. For an SSH host, use the main session's own model. Say in one line that the tier's model could not be set there.
+
+## Branches and worktrees
+In a git repository, every sub-session that changes files gets its own branch and worktree ("Delegating new work" in `SKILL.md`).
+
+- **`start_session`**: `use_worktree: true`, `branch_name`, and `source_branch` = the branch the project folder is on (`Read` `.git/HEAD` there or in the closest folder above that has `.git`; if `.git` is a file, the `HEAD` in the folder it names). Left out, the app shares the folder or starts from another branch.
+- **`Agent`**: `isolation: "worktree"`, and begin the prompt with "First run `git switch -c <card id> <that branch>`", because its worktree starts from the remote's default branch.
+- **Brief**: write file paths relative to the repository root, where to get the ignored files the work needs (dependencies, `.env`), and "Work and commit only on this branch. Do not touch the project folder's checkout, merge, or push. Before editing, run at the root of your worktree, for each file this task needs, `git cat-file --filters <branch the project folder is on>:./<path> | diff -q --strip-trailing-cr - <repository root>/<path>`. If it prints 'differ', the project folder has uncommitted changes to that file: stop and report it." (You cannot run git to see that yourself, and an isolated `Agent` cannot run git in the project folder.)
+- **Uncommitted changes**: a worktree holds only what is committed. If the task builds on uncommitted changes in the project folder, first have an `Agent` commit them there, naming each file. Changes that no sub-session made are the user's: ask on a card first.
+- **Check**: until the merge, the result exists only in the worktree. Read and verify it there, and give verifiers, and the user on a "To check" card, paths in that worktree. After the merge, paths point to the project folder.
+- **Merge**: once the check passes, one `Agent` (`Shared folder: merge`) merges the branch in the project folder into the branch it was cut from and reruns the checks there. One branch at a time. If git refuses because of uncommitted changes, or the folder is no longer on that branch, it stops and reports; on a conflict it runs `git merge --abort` first. It never stashes, resets, switches branches, or forces. Do the same for a branch reported by a session opened from the board. Turning the mode on covers this local merge unless the project's constraints say otherwise; push still needs approval. Exception: work that ends in a PR is never merged locally (`references/remote.md`); its merged PR counts as the merge.
+- **Conflict**: the session that wrote the branch merges the base branch into its own, fixes it, and is checked again.
+- **Follow-ups** continue on the same branch; if it was already merged, or the base branch has since got commits this work needs (such as changes just committed there), first run `git merge <base branch>` in the worktree. A new session or `Agent` on a card that already had a branch uses a new name (`<card id>-2`) and, if the old branch is unmerged, starts from it (`source_branch`, or the last argument of `git switch -c`); then merge only the newest branch, into the original base. Archive only after the merge, because archiving deletes the worktree with its ignored files (results, logs). Copy out what is still needed first. An isolated `Agent` that stopped without changing anything has lost its worktree, but its branch name is taken: do not message it; start a new one on `<card id>-2`.
 
 ## Top tier needs permission
 
-This section applies when the top tier is the most expensive family you can choose (currently Fable). If top is a cheaper model, the top tier also proceeds without asking. However, handing new work to a Fable session that is already running follows this section regardless of the main session's model.
+This section applies when the top tier is the most expensive family (currently Fable). If top is a cheaper model, the top tier also proceeds without asking. However, handing new work to a Fable session that is already running follows this section regardless of the main session's model.
 
 If the most expensive model is used for trivial work or work the main session continues by itself, tokens go out heavily. So a top-tier session is started only when the user explicitly said to proceed with that work. The same applies when handing new work to a top-tier session that is already running.
 
@@ -86,7 +102,7 @@ Mid and low proceed without asking.
 
 ## Escalation
 
-If a lowered session fails verification once, do not have it redo the work at the same tier. Raising to top also needs the permission above. Ask first, and if permitted, raise it in the order below.
+If a lowered session fails verification once, do not have it redo the work at the same tier. Raise it to top in the order below. Ask first only if the section above applies.
 
 1. Raise the same session to top (the top model and the main session's effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session. If top is above the main session, skip this step.
 2. If top is above the main session, `set_session_model` is missing or refused, or the work ran as a subagent, run it anew at the top tier and write the reason it failed in the brief.
