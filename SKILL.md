@@ -37,7 +37,7 @@ When this skill is invoked, the current session becomes the **orchestration sess
 | `references/board-audit.md` | Full board card audit | When an audit request arrives in the inbox |
 | `references/web-login.md` | Web tasks that need sign-in or terms consent | Before handing off such a task |
 | `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
-| `references/lifecycle.md` | Shutdown, project removal, update | When invoked with `end`, `delete`, or `update` |
+| `references/lifecycle.md` | Shutdown, spinning off work, project removal, update | When invoked with `end`, `delete`, or `update`, or when asked to split work off into its own main session |
 | `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
 | `references/other-agents.md` | The same mode for Codex and Gemini, with a local board | Only outside Claude |
 | `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
@@ -59,7 +59,7 @@ All paths are relative to the folder containing this `SKILL.md`. Runtime data (r
 1. **Hand off every task by creating a sub-session.** This session distributes work to each session and reports the results to the user.
 2. **Archive a session once you judge it is no longer needed.**
 3. **Keep handing related and follow-up tasks to the existing sub-session that has that context.** A new session would have to find again what is already found. Exception: do not call back a session whose context has grown long (many turns piled up, or it produced a large deliverable). Start a new session at the tier that fits the kind of work, and have it read that session's handoff file (see the "Work log" section). Even if you lower the tier of the existing session, it rereads the long context every turn, so one small touch-up can cost hundreds of thousands of tokens.
-4. **Keep orchestration to one level.** A sub-session does not become a main session. If this skill is invoked in a session started by another session, turn it on only when the brief or the user explicitly says "use this session as the main session". Otherwise do not turn it on, and say why in one line.
+4. **Keep orchestration to one level.** A sub-session does not become a main session. If this skill is invoked in a session started by another session, turn it on only when the brief or the user explicitly says "use this session as the main session". Otherwise do not turn it on, and say why in one line. When the user wants a piece of work to have its own main session, follow "Spinning off work" in `references/lifecycle.md`.
 5. **If another skill called this one**, treat its steps as "work to hand off". If the two skills' rules collide, follow the calling skill for scope and prohibitions, and follow this skill for how to hand off, verify, and archive.
 
 ## Operating notes
