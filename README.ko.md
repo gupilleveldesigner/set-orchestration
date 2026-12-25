@@ -14,7 +14,7 @@ Claude Code 스킬입니다. 지금 쓰고 있는 세션을 **오케스트레이
 
 ## Codex와 Gemini에서 쓰기
 
-같은 스킬로 Codex나 Gemini(Antigravity CLI, `agy`) 세션도 총괄로 쓸 수 있습니다. 그 도구의 서브에이전트에 일을 맡기고, `http://127.0.0.1:17843/`에 뜨는 로컬 보드를 씁니다(Node.js 18 이상, 추가 패키지 없음).
+같은 스킬로 Codex나 Gemini(Antigravity 앱이나 CLI `agy`) 세션도 총괄로 쓸 수 있습니다. 그 도구의 서브에이전트에 일을 맡기고, `http://127.0.0.1:17843/`에 뜨는 로컬 보드를 씁니다(Node.js 18 이상, 추가 패키지 없음).
 
 ```bash
 git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration

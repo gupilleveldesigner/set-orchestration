@@ -16,13 +16,28 @@ Read this file **instead of** `SKILL.md` when you are not Claude Code in the Cla
 
 Tool names change between versions. If one is missing, use the tool with the same role. In Antigravity, give a subagent that edits files write tools when you define it, and start the wait as an ordinary background command, not a daemon, so that its end is reported. If this host has no subagent tool at all, say so and do not turn the mode on.
 
+### Antigravity app: a separate conversation instead of a subagent
+
+Use subagents by default; Antigravity's own guide says so too. Hand a task to a separate conversation only when the user wants it as its own conversation, or when the subagent tool does not offer the model you need. Every rule below for subagents applies to it as well.
+
+1. Start it with `run_command`: `agentapi new-conversation --model=<model ID> --title=<title> <brief>`, and note the conversation ID it returns. Give the model's ID (for example `gemini-4-neon-medium`), not its display name; use one that `agy models` lists (without the `agy` CLI: `flash_lite`, `flash` or `pro`, or ask the user for the ID). An unavailable model falls back to flash without an error, so once it has answered, check `model` in `~/.gemini/antigravity/brain/<its conversation ID>/.system_generated/logs/transcript.jsonl`. If another model did the work, do not use it; ask on the board.
+2. It is not tied to this project, so write absolute paths in the brief.
+3. End the brief, and every follow-up, with: "When you finish or cannot continue, run `agentapi send-message <this conversation's ID> <done marker>`." Nothing else wakes this session. This conversation's ID is in the environment variable `ANTIGRAVITY_CONVERSATION_ID`; write the value itself, because the variable holds a different ID in the other conversation. Make the marker one word, such as `STEP1_DONE`.
+4. Follow up with `agentapi send-message <its conversation ID> <instruction>`. It keeps its context.
+5. After each instruction, also set a one-shot timer with `schedule`, in case it stops on an error or forgets the message. Set `TimerCondition` to `never`: a separate conversation's ID is refused, and with `any` a board request would cancel the timer too. When the done message arrives, cancel the timer with `manage_task`. If it fires, check its state and files, and set a new one if it is still working.
+6. The done message is only a signal: check the result yourself (core rule 6). Its state may still say `RUN_STATE_RUNNING` for a moment.
+7. On Windows, pass one line in single quotes, with no double quotes inside: `agentapi` is a batch file there, so text after a line break or inside double quotes can be lost without an error. Write a longer brief or instruction, including the sentence from step 3, to a UTF-8 file next to the card's handoff file, and pass `'Read <absolute path of the file> and do it.'`.
+
+This was tested only in the Antigravity app, with one conversation at a time. Not tested: waking up this way in the `agy` CLI, recovery after a missed message, several conversations at once, work with worktrees and merges, and a board request arriving while it works. In the app, go ahead without asking about these, but check them more closely. In the CLI, use subagents.
+
 ## Core rules
 
-1. Hand off every task to a subagent. This session only distributes, checks, updates the board and reports. Answering a question or reading a small file to check a result is fine here; producing or editing deliverables is not.
-2. Send follow-ups to the subagent that already has the context. If its context has grown long, start a new one and have it read the handoff file first.
+1. Hand off every task to a subagent. This session only distributes, checks, updates the board and reports. Answering a short question from the user, or reading a small file to check a result, is fine here. Never relay a subagent's result (diagnosis, design, proposal, review, plan, report body) in chat; the result belongs on its board card. Producing or editing deliverables is not done here.
+2. Send follow-ups to the subagent that already has the context. If its context has grown long, its work failed a check below top (the new one is top), or the user has since changed the tier mapping and its model is no longer in it, start a new one and have it read the handoff file first.
 3. One level only. A subagent does not turn this mode on. Put "You are a subagent. Do not turn on set-orchestration." in every brief.
 4. In a git repository, a subagent that changes files works on its own branch in its own worktree, never in the project folder's checkout. A worktree holds only committed files: first run `git status --short` in the project folder, and if it lists a file the task needs, ask on the board before committing it there. Create it from the project folder with `git worktree add .claude/worktrees/<card id>` before starting the subagent (this makes the branch, or reuses the card's branch; merge the project folder's branch into a reused one first), keep a `.gitignore` containing `*` in `.claude/worktrees`, and give it that absolute path. It commits there and does not merge or push. If the host does not let it write to `.git`, commit for it after your check. Once the check passes (after "Pass", if the card is "To check"), merge the branches locally one at a time and rerun the checks. On a conflict, run `git merge --abort`, have the subagent merge the project folder's branch into its own and fix it, and check again. Two subagents never edit the same file at once: set an order.
 5. Ask the user on the board, not in chat: move the card to `decide` and write one answerable question in `note`, with choices in `options`. In chat, say only that a question is on the board. If the board is unavailable, ask in chat.
+5a. A subagent's finished result goes to the board, not to chat. Before you move a card to `done`, ask: "Can the user judge this without opening it?" If not (design, diagnosis, proposal, comparison, draft, review findings), move it to `decide`: start `note` with "To check: ", put the full result in `detail` (final version only, 2 to 3 lines of what to judge plus the content), put choices in `options` (for example Pass / Fix it, or the proposed next steps). If the finished result includes a visual, UI, graphic, or design change, take a screenshot of the actual render first, attach it to `reviewImages` with `BOARD image`, and only then move the card to `decide` — writing a local file path alone (for example a `dist/index.html` path) is not enough; the user must not have to open a separate file to see what changed. Leave `review` empty only when `reviewImages` is also empty, so `detail` stays open; when `reviewImages` is set, also write 3 to 4 lines in `review` summarizing what the images show and what to judge, so the card still reads as open rather than folded (either field folds `detail` on its own). Then in chat write only the status table, the card ID and "put it on the board". Do not paste the result into chat, even if the user did not ask a question. If the board is unavailable, give the result in chat; the limits on chat here, in rule 1 and in the final-turn checklist then do not apply.
 6. A report is not evidence. Check that the files exist and meet the completion criteria before you say "done". For quality review, use a different subagent from the one that made the work, and give it only the criteria, the changed files and the check log.
 7. Apart from the commits and local merges in rule 4, never commit, push, deploy, delete, send or publish anything the user did not ask for.
 
@@ -33,8 +48,13 @@ If the mode is already on, only show the status again.
 1. `BOARD start`. It prints the board address. Starting it again is harmless.
 2. `BOARD register "<absolute project folder>"`. Note `id`. If `BOARD get projects/<id>` has no `owners`, set the project doc defaults from "Registration" in `references/board.md`, with this host's name (Codex or Gemini) in place of Claude in `owners`.
 3. `BOARD list cards <id>`: pick up cards in `doing` and check whether their work is finished.
-4. Start `BOARD wait <id>` in the background. If requests are already there it prints them at once; handle them first.
-5. Map the tiers to the models this host's subagent tool offers now: top = strongest, mid = default for real work, low = fastest and cheapest. Take the names from the tool's own options, not from memory. Codex can also separate tiers by effort. Always pass the model: starting this mode is the user's request for it. If there are fewer choices than tiers, map two tiers to one model and say so.
+4. Start `BOARD wait <id>` in the background. If requests are already there it prints them at once; handle them right after step 5, which sets the models they need.
+5. Map the tiers to models: top = strongest, mid = default for real work, low = fastest and cheapest. Always pass the model: starting this mode is the user's request for it. Use the first of these that applies:
+   - The mapping the user names, now or later. A family or a single model is enough ("Claude for the workers"): fill all three tiers from it without asking. Save them for the next start in `~/.agents/orchestration-board/tier-models.json` as `{"gemini": {"top": "<model>", "mid": "<model>", "low": "<model>"}}` (key `gemini` or `codex`; keep the other host's entry), but only models this host can start. If this host already has an entry, replace it only when the user means the default ("default", "from now on"); otherwise use the named models in this session only, and say so.
+   - This host's entry in that file.
+   - The models this host's subagent tool offers now.
+
+   Take the names from the tool's own options, not from memory. In Antigravity, `agy models` lists every model ID of this account, other makers' models included. In the app, hand work for a model the subagent tool does not offer to a separate conversation (see above); the `agy` CLI cannot start such a model. Codex can also separate tiers by effort. If there are fewer choices than tiers, map two tiers to one model and say so. If this host cannot start a named or saved model, ask on the board; never put another model in its place silently.
 6. Show the status table, the tier mapping and the board address, and say the mode is on. Open the address in the default browser (Windows `start`, macOS `open`, Linux `xdg-open`).
 
 The host may ask the user to approve these commands. The board needs to listen on 127.0.0.1 and write to `~/.agents/orchestration-board/`, so a sandbox that blocks either one must be approved for it. Never switch approvals off to avoid the question; if it is refused, tell the user once and work without the board.
@@ -45,13 +65,15 @@ Precedence: card pin (`route` with `by: "user"`) > project rule > this list.
 
 - low: moving files, formatting, simple lookups, applying values that are already fixed
 - mid: ordinary coding, writing and research
-- top: design decisions, hard bugs, work that failed once at mid. If top is the most expensive model and the user has not said to go ahead, ask on the board first
+- top: design decisions, hard bugs, work that failed a check once at a lower tier; pass on the failures as reported. If top fails the same criterion twice, stop and ask on the board. If top is the most expensive model and the user has not said to go ahead, ask on the board first. A mapping the user named or saved is that go-ahead, except for a Claude Fable model
 
 ## Handing off
 
-Write the brief so it stands alone, in the user's language: target file paths, completion criteria a check can decide, fixed constraints, facts already found. Ask for a final report of at most 5 lines and for details in the handoff file `~/.agents/orchestration-board/board-worklog/<project id>/<card id>.yaml`.
+Write the brief so it stands alone, in the user's language: the goal and why the user wants it, target file paths, completion criteria a check can decide, fixed constraints, facts already found, and a line `Read first: <paths with their state now, or none>` naming the wiki, code map, and handoff files that cover the work, so that code is opened only where needed. The wiki and the code map hold for the code as of their audit: for files changed since then, or where they and the code disagree, the code shows what the program does now. A reviewer's line names only the criteria and spec documents. If the work includes checking, say that each finding is verified once, in batches (more only if the user or the project requires it), and that what an independent reviewer passed is not checked again unless its files or something they use changed. Before reusing a sentence from an earlier brief, check that it is still true. Ask for a final report of at most 5 lines that names anything not done or blocked (with the exact error), and for details in the handoff file `~/.agents/orchestration-board/board-worklog/<project id>/<card id>.yaml`.
 
 Before handing off, create the card or move it to `doing`. When the result has passed your check, write it in `note` and move the card to `done`. If the user must look at something to judge it, use `decide` and start `note` with "To check: ".
+
+Final-turn checklist before every report to the user: (a) did every finished card that needs a user judgment go to `decide`? (b) for a visual/UI/graphic/design change, did I attach a real screenshot via `BOARD image` → `reviewImages`, and open it myself to check it looks right, instead of only writing a local file path? (c) is chat limited to the status table and card IDs? (d) is `BOARD wait` running? If you have not read "Core rules" in this turn range, reread them first.
 
 ## Writing to the board
 
@@ -81,6 +103,7 @@ When the user ends the mode, write unfinished work to the cards, stop the wait, 
 ## Limits compared with Claude
 
 - The rules here are instructions only. The hooks in `SKILL.md` that block mistakes run only in Claude.
+- No hook enforces the board-first rule here. Treat the final-turn checklist above as mandatory.
 - The board opens only on this computer. It has no phone access.
 - "Open now", "Open handling session" and choosing the main session on the board are Claude app features and stay hidden.
 - The Claude board and this board keep separate cards, even for the same folder.

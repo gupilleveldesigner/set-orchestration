@@ -1,5 +1,5 @@
 <title>Orchestration Board</title>
-<meta name="board-version" content="2026-12-23">
+<meta name="board-version" content="2026-12-25c">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -298,7 +298,7 @@ button { cursor: pointer; }
 
   <div class="tools">
     <div class="filters" id="filters" role="group" aria-label="Group filter"></div>
-    <span class="hint">Drag a card to another column to change its status. On touch screens, use the card's status menu.</span>
+    <span class="hint">Drag a card to another column to change its status. On touch screens, use the card's status menu. For a done card, tap its title first.</span>
     <span class="hint" id="loaded"></span>
     <button class="lnk" id="reload" type="button" title="Reloads the board if cards are missing">Reload</button>
     <button class="btn" id="addbtn" type="button">Add card</button>
@@ -701,6 +701,13 @@ function routeTag(c) {
   return el('span', { class: 'tag', title: r.why || (pin ? tr('Routing pinned on the board') : tr('Routing chosen by the main session')) },
     tr('Routing ') + tr(TIER_LABEL[tierOf(r.tier)] || r.tier) + (r.effort ? '·' + r.effort : '') + (pin ? tr(' pinned') : '') + (r.wait && c.lane === 'decide' ? tr(' · awaiting go-ahead') : ''));
 }
+function delBtns(c) {
+  return confirmId === c.id
+    ? [el('button', { class: 'lnk danger', type: 'button', onclick: () => removeCard(c.id) }, tr('Really delete')),
+       el('button', { class: 'lnk', type: 'button', 'data-fk': 'del:' + c.id, onclick: () => { confirmId = null; render(); } }, tr('Cancel'))]
+    : [el('button', { class: 'lnk danger', type: 'button', 'data-fk': 'del:' + c.id, onclick: () => { confirmId = c.id; render(); } }, tr('Delete'))];
+}
+/* 완료 카드는 제목·분류·날짜만 보인다. 나머지는 상세 창에 있다 */
 function cardNode(c) {
   const n = daysTo(c.due), d = deps(c), w = waiters(c);
   const live = c.lane !== 'done';
@@ -716,24 +723,18 @@ function cardNode(c) {
     if (sb) acts.append(sb);
   }
   if (canWrite) {
-    acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => openForm(c) }, tr('Edit')));
-    if (confirmId === c.id) {
-      acts.append(el('button', { class: 'lnk danger', type: 'button', onclick: () => removeCard(c.id) }, tr('Really delete')));
-      acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => { confirmId = null; render(); } }, tr('Cancel')));
-    } else {
-      acts.append(el('button', { class: 'lnk danger', type: 'button', onclick: () => { confirmId = c.id; render(); } }, tr('Delete')));
-    }
+    acts.append(el('button', { class: 'lnk', type: 'button', onclick: () => openForm(c) }, tr('Edit')), ...delBtns(c));
   }
   const meta = el('div', { class: 'meta' },
     c.group ? el('span', { class: 'tag' }, c.group) : null,
-    c.owner ? el('span', null, c.owner) : null,
-    c.session ? el('span', { class: 'tag sesstag' }, tr('Session ') + c.session) : null,
-    routeTag(c),
+    live && c.owner ? el('span', null, c.owner) : null,
+    live && c.session ? el('span', { class: 'tag sesstag' }, tr('Session ') + c.session) : null,
+    live ? routeTag(c) : null,
     c.due ? el('span', { class: dueCls }, md(c.due) + (live && n != null ? ' ' + ddText(n) : '')) : null,
     live && d.blocked ? el('span', { class: 'pill blk' }, tr('Blocked')) : null,
     live && d.ready && c.lane === 'todo' ? el('span', { class: 'pill ready' }, tr('Ready')) : null,
     c.lane === 'doing' && c.decidedAt ? el('span', { class: 'pill apply', title: c.decisionQueuedAt ? tr('In main session inbox since ') + c.decisionQueuedAt : tr('Not yet sent to the main session') }, c.decisionQueuedAt ? tr('Applying decision') : tr('Decision not sent')) : null,
-    w.length ? el('span', { class: 'pill', title: w.map((x) => x.title).join(', ') }, tr('Waiting cards: ') + w.length) : null);
+    live && w.length ? el('span', { class: 'pill', title: w.map((x) => x.title).join(', ') }, tr('Waiting cards: ') + w.length) : null);
   const depLine = live && d.preds.length
     ? el('p', { class: 'dep' }, d.blocked ? tr('Finish first: ') + d.pending.map((p) => p.title).join(' · ') : tr('All ') + d.preds.length + tr(' prerequisite cards done'))
     : null;
@@ -744,14 +745,14 @@ function cardNode(c) {
     title: c.lane === 'todo' && d.blocked ? tr('Dimmed because prerequisite cards are not done') : null, draggable: canWrite && !busy.has(c.id) ? 'true' : null,
     ondragstart: (e) => { if (e.target.closest && e.target.closest('textarea')) return; e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); },
     ondragend: (e) => { e.currentTarget.classList.remove('dragging'); document.querySelectorAll('.lane.over').forEach((x) => x.classList.remove('over')); }
-  }, el('h3', null, el('button', { class: 'ttl', type: 'button', title: tr('Card details'), onclick: (e) => openDetail(c.id, e.currentTarget) }, c.title)), meta,
-    c.detail && !p.detail ? el('span', null, el('button', { class: 'pill chk', type: 'button', onclick: (e) => openDetail(c.id, e.currentTarget) }, tr('View details'))) : null,
+  }, el('h3', null, el('button', { class: 'ttl', type: 'button', 'data-fk': live ? null : 'lane:' + c.id, title: tr('Card details'), onclick: (e) => openDetail(c.id, e.currentTarget) }, c.title)), meta,
+    ...(live ? [c.detail && !p.detail ? el('span', null, el('button', { class: 'pill chk', type: 'button', onclick: (e) => openDetail(c.id, e.currentTarget) }, tr('View details'))) : null,
     mdNode(np.head, 'note'),
     np.rest ? el('details', { class: 'hist' }, el('summary', null, tr('Show earlier notes')), mdNode(np.rest, 'note')) : null,
     revBox(c, false),
     depLine,
     c.decision && !p.decision ? el('div', { class: 'dec' }, el('b', null, tr('Decision') + (c.decidedAt ? ' ' + md(c.decidedAt) : '')), mdNode(c.decision, '')) : null,
-    dbox, acts);
+    dbox, acts] : []));
 }
 
 /* 결정 입력 상자: 보드 카드(pfx 'dec')와 상세 창(pfx 'mdec')이 같은 초안을 공유한다 */
@@ -966,7 +967,7 @@ let detailId = null, detailOpener = null;
 function openDetail(id, opener) {
   if (!byId(id)) return;
   if (!detailId) detailOpener = opener || document.activeElement;
-  detailId = id;
+  detailId = id; confirmId = null;
   $('ov').hidden = false;
   document.body.style.overflow = 'hidden';
   renderDetail();
@@ -975,7 +976,7 @@ function openDetail(id, opener) {
   if (x) x.focus({ preventScroll: true });
 }
 function closeDetail() {
-  detailId = null;
+  detailId = null; confirmId = null;
   $('ov').hidden = true;
   document.body.style.overflow = '';
   if (detailOpener && detailOpener.isConnected) detailOpener.focus({ preventScroll: true });
@@ -1032,6 +1033,7 @@ function renderDetail() {
       live && !LOCAL ? el('button', { class: 'lnk go', type: 'button', disabled: opening.has(c.id), onclick: () => { closeDetail(); handoff(c); } }, hostOK ? tr('Open now') : tr('Open via link')) : null,
       live ? sessBtn(c) : null,
       canWrite ? el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); openForm(c); } }, tr('Edit')) : null,
+      ...(canWrite && !live ? delBtns(c) : []),
       el('button', { class: 'lnk', type: 'button', onclick: () => { closeDetail(); focusCard(c.id); } }, tr('Show on board'))));
 }
 
@@ -1071,8 +1073,8 @@ function buildPrompt(c, short, mode) {
   const d = deps(c), L = [], pj = proj(), lane = (x) => LANE_EN[x] || x;
   L.push((pj && pj.opener) || 'Handing off work on ' + ((pj && pj.name) || 'this project') + '.');
   if (goal) {
-    if (goal.goal) L.push('Goal: ' + goal.goal);
-    if (goal.done) L.push('Done when: ' + goal.done);
+    if (goal.goal) L.push('Project goal: ' + goal.goal);
+    if (goal.done) L.push('The whole project (not this card) is done when: ' + goal.done);
     if (goal.deadline) L.push('Target date ' + goal.deadline + (goal.official ? ', official deadline ' + goal.official : '') + '.');
   }
   L.push('');
@@ -1092,7 +1094,7 @@ function buildPrompt(c, short, mode) {
   L.push('Writing to the board');
   L.push('- Board: ' + boardUrl() + ' (' + TOOL + ', doc cards/' + c.id + ', project ' + pid + ')');
   L.push(mode === 'child'
-    ? '- The card was already moved to doing when it was put in the inbox. The main session writes lane and session; leave them.'
+    ? '- The card was already moved to doing when it was put in the inbox. The main session writes lane and session; leave them, except lane when you need my decision (below).'
     : '- When you start, first set lane to "doing" and session to this session\'s name. The board only opened a link; it did not move the card.');
   L.push(mode === 'child'
     ? '- When done, write the result and output paths in note and report. If there is something I must look at myself to judge (a draft text to send, a design, etc.), add a line starting with "To check: " saying what to look at. Otherwise omit that line. The main session moves lane after checking.'
@@ -1102,7 +1104,7 @@ function buildPrompt(c, short, mode) {
   L.push('- Write with update, only the changed fields. Do not erase other fields, except when asking again as above.');
   /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
   /* 하위 보고는 총괄 세션 컨텍스트에 그대로 쌓이므로 짧게 받는다 */
-  L.push('- Keep the final report within 5 lines: result, output paths, what I should check. Put the detailed history in the handoff file below.');
+  L.push('- Keep the final report within 5 lines: result, output/deliverable path(s), anything not done or blocked (with the exact error), what I should check. Put the detailed history in the handoff file below.');
   L.push('- Handoff file ' + (LOCAL ? '~/.agents/orchestration-board' : '~/.claude') + '/board-worklog/' + pid + '/' + c.id + '.yaml: if it exists, read it before working; reread the structure of what you change at that time. Overwrite this file each time you finish a piece of work (create the folder if missing). Its fields are files (target files), structure (structure to know when changing), decided (settled decisions), rejected (rejected options and why), todo (remaining work), caution (cautions), base (starting point: branch and commit hash, or the backup file name without git), changed (changed files and size), checks (checks run and results). Keep each field short. Follow-ups on this card go to a new session that reads only this file.');
   const o = orch(), side = pj && pj.sidebarGroup;
   if (mode === 'child') {
@@ -1325,7 +1327,7 @@ function closeForm() { formOpen = false; editingId = null; $('form').hidden = tr
 
 async function moveCard(id, lane) {
   if (!db || busy.has(id)) return;
-  busy.add(id);
+  busy.add(id); confirmId = null;
   try { await db.collection('cards').doc(id).update({ lane }); }
   catch (e) { setStatus(tr('Could not change the status. Try again shortly.')); }
   busy.delete(id);

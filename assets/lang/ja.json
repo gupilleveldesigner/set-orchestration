@@ -21,7 +21,7 @@
  "Upcoming dates": "今後の日付",
  "Sub-sessions": "サブセッション",
  "Group filter": "グループフィルター",
- "Drag a card to another column to change its status. On touch screens, use the card's status menu.": "カードを別の列にドラッグすると、ステータスが変わります。タッチ画面ではカードのステータスメニューを使ってください。",
+ "Drag a card to another column to change its status. On touch screens, use the card's status menu. For a done card, tap its title first.": "カードを別の列にドラッグすると、ステータスが変わります。タッチ画面ではカードのステータスメニューを使ってください。完了カードは先にタイトルをタップしてください。",
  "Reloads the board if cards are missing": "カードが表示されないときはボードを再読み込みします",
  "Reload": "再読み込み",
  "Add card": "カード追加",
