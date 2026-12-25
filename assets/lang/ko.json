@@ -21,7 +21,7 @@
  "Upcoming dates": "다가오는 날짜",
  "Sub-sessions": "하위 세션",
  "Group filter": "묶음 필터",
- "Drag a card to another column to change its status. On touch screens, use the card's status menu.": "카드를 끌어 다른 칸에 놓으면 상태가 바뀝니다. 터치 화면에서는 카드의 상태 선택을 쓰세요.",
+ "Drag a card to another column to change its status. On touch screens, use the card's status menu. For a done card, tap its title first.": "카드를 끌어 다른 칸에 놓으면 상태가 바뀝니다. 터치 화면에서는 카드의 상태 선택을 쓰세요. 완료 카드는 제목을 먼저 누르세요.",
  "Reloads the board if cards are missing": "카드가 안 보이면 보드를 다시 불러옵니다",
  "Reload": "새로고침",
  "Add card": "카드 추가",

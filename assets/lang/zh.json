@@ -21,7 +21,7 @@
  "Upcoming dates": "即将到来的日期",
  "Sub-sessions": "子会话",
  "Group filter": "分组筛选",
- "Drag a card to another column to change its status. On touch screens, use the card's status menu.": "将卡片拖到其他列即可更改状态。触屏设备请使用卡片上的状态菜单。",
+ "Drag a card to another column to change its status. On touch screens, use the card's status menu. For a done card, tap its title first.": "将卡片拖到其他列即可更改状态。触屏设备请使用卡片上的状态菜单。已完成的卡片请先点按标题。",
  "Reloads the board if cards are missing": "卡片缺失时重新加载看板",
  "Reload": "刷新",
  "Add card": "添加卡片",

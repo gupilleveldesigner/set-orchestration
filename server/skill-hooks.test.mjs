@@ -32,7 +32,10 @@ try {
   assert.equal(sh('git status', { agent_id: 'sub' }), 0, 'subagents may work');
   assert.equal(sh('git status', { session_id: 'other' }), 0, 'other sessions may work');
   assert.equal(hook(model, { tool_input: { initiation: 'offer' } }).status, 2);
-  const start = (x, o) => call('mcp__ccd_session__start_session', { prompt: 'p', ...x }, o), agent = (x, o) => call('Agent', { prompt: 'p', ...x }, o);
+  const rf = (x) => ({ ...x, prompt: 'Read first: none\n' + (x?.prompt || 'p') }), start = (x, o) => call('mcp__ccd_session__start_session', rf(x), o), agent = (x, o) => call('Agent', rf(x), o);
+  for (const prompt of ['p', 'Read first:', 'Read first:\nFix the bug', 'Read first: <path>']) assert.deepEqual([call('mcp__ccd_session__start_session', { prompt }), call('Agent', { prompt }), call('Workflow', { script: prompt })], [2, 2, 2], 'names what to read first: ' + prompt);
+  assert.deepEqual([call('Workflow', { script: 'Read first: docs/wiki (audited)' }), call('Workflow', { scriptPath: 'a.js' }), call('Agent', { subagent_type: 'web-fetch' }), call('Agent', { prompt: 'p' }, { agent_id: 'sub' }), call('Agent', { prompt: '**Read first**: docs/wiki' }), call('Agent', { prompt: 'Read first:\n- docs/wiki' })], [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual([call('Agent', { subagent_type: 'Explore', prompt: 'Read all the code' }), call('mcp__ccd_session__start_session', { prompt: 'Read first:', background: 'b' })], [2, 2]);
   assert.deepEqual([start(), agent()], [0, 0], 'no git: sharing the folder is the only way');
   mkdirSync(join(P, '.git'));
   for (const x of [{}, { use_worktree: false }, { use_worktree: true }, { prompt: 'Shared folder: files split' }]) assert.equal(start(x), 2, 'shared checkout: ' + JSON.stringify(x));
@@ -53,6 +56,23 @@ try {
   assert.deepEqual([{ host: 'h' }, {}].map((x) => why({ model: 'opus', ...x }).includes('SSH')), [true, false], 'an SSH host has no Agent');
   writeFileSync(join(H, 't.jsonl'), JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5' } }));
   assert.deepEqual([ask({ initiation: 'user_asked' }), ask({ model: 'opus', effort: 'max' }), pick('fable')], [0, 0, 2], 'at top the model may be left out');
+  // An Agent may take over a sub-session's work only after the app refused start_session on this turn.
+  const me = { type: 'assistant', effort: 'high', message: { model: 'claude-opus-5', content: [] } }, typed = { type: 'user', message: { content: 'go' } };
+  const tried = (text, is_error = true, name = 'mcp__ccd_session__start_session') => [{ type: 'assistant', message: { model: 'claude-opus-5', content: [{ type: 'tool_use', id: 's1', name }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 's1', is_error, content: [{ type: 'text', text }] }] } }];
+  const sub = (log, x, o) => { writeFileSync(join(H, 't.jsonl'), log.map((j) => JSON.stringify(j)).join('\n') + '\n'); return agent({ isolation: 'worktree', ...x }, { transcript_path: join(H, 't.jsonl'), ...o }); };
+  const no = { prompt: 'No session: none is open' }, refused = tried('Start sessions only on the user\'s own words to you here');
+  assert.deepEqual([sub([typed, me]), sub([typed, me], no), sub([typed, ...refused, me]), sub([typed, ...refused, me], { prompt: 'No session:\nx' }), sub([typed, ...refused, me], no)], [2, 2, 2, 2, 0], 'the refusal and the reason, both');
+  assert.deepEqual([sub([typed, ...refused, typed, me], no), sub([typed, ...tried('Started session "a"', false), me], no), sub([typed, ...tried('nope', true, 'Bash'), me], no), sub([typed, ...refused, { ...typed, isSidechain: true }, me], no)], [2, 2, 2, 0], 'only a refused start on this turn');
+  for (const t of ['PreToolUse hook error: x', 'the user needs to trust the repository', 'Permission for this action was denied', 'needs a background of at least 80 characters', 'A proposal card cannot carry a host', 'InputValidationError', 'The user doesn\'t want to proceed', 'No local branch mian in x', 'The brief plus background is too long', 'cwd must be an absolute path', 'use_worktree: false isn\'t available', 'Not started: that place is this session\'s own project', 'try again in a moment']) assert.equal(sub([typed, ...tried(t), me], no), 2, 'not a refusal by the app: ' + t);
+  assert.deepEqual([{ model: 'fable' }, { effort: 'max' }, { model: 'opus', effort: 'high' }, { model: 'haiku' }].map((x) => sub([typed, me], x)), [0, 0, 2, 2], 'above this session a session cannot do it');
+  assert.deepEqual([{ prompt: 'Shared folder: no edits' }, { prompt: 'No session: user asked' }, { subagent_type: 'Explore' }, { subagent_type: 'web-fetch' }, { prompt: 'Shared folder: merge' }].map((x) => sub([typed, me], x)), [0, 0, 0, 0, 2]);
+  assert.deepEqual([sub([typed, me], {}, { agent_id: 'sub' }), sub([typed, me], {}, { session_id: 'other' }), sub([typed, me], {}, { transcript_path: join(H, 'none') })], [0, 0, 0], 'an unreadable log blocks nothing');
+  assert.deepEqual([{ isCompactSummary: true }, { isMeta: true, turnCompanion: true }, { isMeta: true }].map((x) => sub([typed, ...refused, { ...typed, ...x }, me], no)), [0, 0, 2], 'a compaction or a skill load does not start a turn, a scheduled prompt does');
+  assert.deepEqual(['**Shared folder:** no edits', '**Shared folder**: no edits', '**No session:** user asked', '**Shared folder:** merge'].map((prompt) => sub([typed, me], { prompt })), [0, 0, 0, 2], 'bold lines');
+  assert.deepEqual(['**No session**: none open', '**No session:** '].map((prompt) => sub([typed, ...refused, me], { prompt })), [0, 2], 'a bold label alone is no reason');
+  rmSync(join(P, '.git'), { recursive: true });
+  assert.equal(sub([typed, me]), 2, 'also without git');
   writeFileSync(join(I, '.waiting'), '123');
   assert.equal(hook(stop, {}).stdout, '', 'the wait is alive');
   writeFileSync(join(I, '.waiting'), 'stopped');

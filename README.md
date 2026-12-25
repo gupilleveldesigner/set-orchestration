@@ -24,7 +24,7 @@ Then open your project folder in the Claude desktop app (Code tab) and type `/se
 
 ## Codex and Gemini
 
-The same skill also runs a Codex or Gemini (Antigravity CLI, `agy`) session as the orchestrator. It uses that tool's subagents and a local copy of the board at `http://127.0.0.1:17843/` (Node.js 18 or later, no extra packages).
+The same skill also runs a Codex or Gemini (Antigravity app or its CLI, `agy`) session as the orchestrator. It uses that tool's subagents and a local copy of the board at `http://127.0.0.1:17843/` (Node.js 18 or later, no extra packages).
 
 ```bash
 git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration
