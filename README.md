@@ -22,6 +22,12 @@ Then open your project folder in the Claude desktop app (Code tab) and type `/se
 - Archives sub-sessions whose output is verified and that have nothing left to do, to free memory.
 - Registers the project on an **orchestration board** (a Claude artifact): add cards, make decisions, and the orchestrator picks them up from its inbox.
 
+## Claude Code in a terminal
+
+`claude` also works in a terminal on your own computer, including the terminal inside Antigravity or VS Code. It hands work to subagents and uses the same local board as Codex and Gemini (below), not the Claude artifact board.
+
+Claude Code reads skills only from `~/.claude/skills`. If `/set-orchestration` is not in its list, the skill is probably only in `~/.agents/skills` (the Codex and Antigravity folder): install it as in "Install" below, then start `claude` again.
+
 ## Codex and Gemini
 
 The same skill also runs a Codex or Gemini (Antigravity app or its CLI, `agy`) session as the orchestrator. It uses that tool's subagents and a local copy of the board at `http://127.0.0.1:17843/` (Node.js 18 or later, no extra packages).
@@ -34,8 +40,9 @@ Start it in Codex by typing `$set` and choosing it from the list (full name: `$s
 
 ## Requirements
 
-- **Claude desktop app (Windows/macOS), Code tab**: local sessions on your own machine. This is the main tested setup.
-- **Not supported**: cloud sessions (claude.ai/code), the Claude terminal CLI (`claude`) and the VS Code / JetBrains extensions. The skill needs the desktop app's tools for starting and messaging sessions; without them it says so and stops.
+- **Claude desktop app (Windows/macOS), Code tab**: local sessions on your own machine. This is the main tested setup and the only one with sub-sessions.
+- **Claude terminal CLI (`claude`)**: subagents and the local board instead. The VS Code / JetBrains extensions follow the same path but are not tested.
+- **Not supported**: cloud sessions (claude.ai/code).
 - **Node.js 18 or later**: runs the skill's hooks, the registration script and the board's launcher.
 - Usage: many small tasks cost more than one session (each sub-session reloads the system prompt and tools, and verification rereads files). Long, large tasks can cost about the same or less because each context stays small. Parallel sessions reach rate limits sooner.
 

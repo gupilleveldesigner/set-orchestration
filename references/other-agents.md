@@ -1,20 +1,30 @@
-# Running as the main session outside Claude (Codex, Gemini/Antigravity)
+# Running as the main session outside the Claude desktop app (Claude Code terminal, Codex, Gemini/Antigravity)
 
-Read this file **instead of** `SKILL.md` when you are not Claude Code in the Claude desktop app. You get the same way of working: this session hands out work, checks it, and keeps a board; the user decides on the board. What differs is the tools: subagents instead of sub-sessions, and a local board instead of a Claude artifact.
+Read this file **instead of** the rest of `SKILL.md` when you are not Claude Code in the Claude desktop app. You get the same way of working: this session hands out work, checks it, and keeps a board; the user decides on the board. What differs is the tools: subagents instead of sub-sessions, and a local board instead of a Claude artifact.
 
 `BOARD` below means `node "<this skill's folder>/server/local-board.mjs"`. It needs Node.js 18 or later. Run it without arguments for the command list.
 
 ## Tools by host
 
-| Role | Codex | Gemini (Antigravity, `agy`) |
-|---|---|---|
-| Start this mode | `$set-orchestration:set-orchestration`, or type `$set` and choose it from the list | `/set-orchestration`, or ask for the skill by name |
-| Hand off a task | `spawn_agent` (set model and effort; if it has `fork_turns`, pass `none`) | `define_subagent`, then `invoke_subagent` |
-| Follow up with the same agent | `followup_task` (older tool set: `send_input`); `send_message` does not wake an idle agent | `send_message` |
-| Collect the result | `wait_agent` | It arrives as a message |
-| Wake up on a board request | `BOARD wait` queues a message for this thread by itself (`codex queue`) | `BOARD wait` as a background `run_command`; its end is the signal |
+| Role | Codex | Gemini (Antigravity, `agy`) | Claude Code terminal (`claude`) |
+|---|---|---|---|
+| Start this mode | `$set-orchestration:set-orchestration`, or type `$set` and choose it from the list | `/set-orchestration`, or ask for the skill by name | `/set-orchestration` |
+| Hand off a task | `spawn_agent` (set model and effort; if it has `fork_turns`, pass `none`) | `define_subagent`, then `invoke_subagent` | `Agent` (set `model`; not `subagent_type: "fork"`, which ignores it) |
+| Follow up with the same agent | `followup_task` (older tool set: `send_input`); `send_message` does not wake an idle agent | `send_message` | `SendMessage` to the agent's id |
+| Collect the result | `wait_agent` | It arrives as a message | It arrives as a notification |
+| Wake up on a board request | `BOARD wait` queues a message for this thread by itself (`codex queue`) | `BOARD wait` as a background `run_command`; its end is the signal | `BOARD wait` with Bash `run_in_background: true` and `timeout: 7200000`; its end is the signal |
 
 Tool names change between versions. If one is missing, use the tool with the same role. In Antigravity, give a subagent that edits files write tools when you define it, and start the wait as an ordinary background command, not a daemon, so that its end is reported. If this host has no subagent tool at all, say so and do not turn the mode on.
+
+### Claude Code terminal (`claude`)
+
+This covers `claude` in any terminal, also the one inside Antigravity or VS Code: the column above is chosen by the program, not by the editor. The `agentapi` section below is not for it. The IDE extensions use the same column but are not tested.
+
+- Background commands have a time limit. If the wait ends without printing a file path (cut off, or a non-zero code), start it again; requests stay in the inbox.
+- Use `Claude` in `owners` and the key `claude` in `tier-models.json`. Without a saved or named mapping, use top = `opus`, mid = `sonnet`, low = `haiku`.
+- Closing the terminal ends the wait and the subagents. Run `/set-orchestration` again in the new session: it picks up the cards in `doing`.
+- `/set-orchestration update`: follow "Updating" in `references/lifecycle.md`, except the board republish and the app restart. If `server/` or `assets/` changed, run `BOARD stop`, then `BOARD start`.
+- `/set-orchestration delete [project id]`: ask once, naming the project and the number of cards. Then `BOARD delete` its cards, and `projects/<id>` last. Leave the project's files alone. `register.mjs --remove` alone would change the desktop app's registry, so do not run it; the folder stays registered here, which is harmless.
 
 ### Antigravity app: a separate conversation instead of a subagent
 
@@ -46,11 +56,11 @@ This was tested only in the Antigravity app, with one conversation at a time. No
 If the mode is already on, only show the status again.
 
 1. `BOARD start`. It prints the board address. Starting it again is harmless.
-2. `BOARD register "<absolute project folder>"`. Note `id`. If `BOARD get projects/<id>` has no `owners`, set the project doc defaults from "Registration" in `references/board.md`, with this host's name (Codex or Gemini) in place of Claude in `owners`.
+2. `BOARD register "<absolute project folder>"`. Note `id`. If `BOARD get projects/<id>` has no `owners`, set the project doc defaults from "Registration" in `references/board.md`, with this host's name (Codex, Gemini or Claude) in `owners`.
 3. `BOARD list cards <id>`: pick up cards in `doing` and check whether their work is finished.
 4. Start `BOARD wait <id>` in the background. If requests are already there it prints them at once; handle them right after step 5, which sets the models they need.
 5. Map the tiers to models: top = strongest, mid = default for real work, low = fastest and cheapest. Always pass the model: starting this mode is the user's request for it. Use the first of these that applies:
-   - The mapping the user names, now or later. A family or a single model is enough ("Claude for the workers"): fill all three tiers from it without asking. Save them for the next start in `~/.agents/orchestration-board/tier-models.json` as `{"gemini": {"top": "<model>", "mid": "<model>", "low": "<model>"}}` (key `gemini` or `codex`; keep the other host's entry), but only models this host can start. If this host already has an entry, replace it only when the user means the default ("default", "from now on"); otherwise use the named models in this session only, and say so.
+   - The mapping the user names, now or later. A family or a single model is enough ("Claude for the workers"): fill all three tiers from it without asking. Save them for the next start in `~/.agents/orchestration-board/tier-models.json` as `{"gemini": {"top": "<model>", "mid": "<model>", "low": "<model>"}}` (key `gemini`, `codex` or `claude`; keep the other hosts' entries), but only models this host can start. If this host already has an entry, replace it only when the user means the default ("default", "from now on"); otherwise use the named models in this session only, and say so.
    - This host's entry in that file.
    - The models this host's subagent tool offers now.
 
@@ -102,7 +112,7 @@ When the user ends the mode, write unfinished work to the cards, stop the wait, 
 
 ## Limits compared with Claude
 
-- The rules here are instructions only. The hooks in `SKILL.md` that block mistakes run only in Claude.
+- The rules here are instructions only. The hooks in `SKILL.md` that block mistakes guard only a main session in the Claude desktop app.
 - No hook enforces the board-first rule here. Treat the final-turn checklist above as mandatory.
 - The board opens only on this computer. It has no phone access.
 - "Open now", "Open handling session" and choosing the main session on the board are Claude app features and stay hidden.
