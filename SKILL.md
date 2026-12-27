@@ -22,7 +22,11 @@ hooks:
 
 # Set Orchestration
 
-**If you are not Claude Code (for example Codex or Gemini/Antigravity), stop here and follow `references/other-agents.md` instead of this file.**
+**Check the host first. What counts is the program you run in, not the model or the editor around it.**
+
+- Not Claude Code (for example Codex, or Antigravity's own agent, also when it runs a Claude model): stop here and follow `references/other-agents.md` instead of this file.
+- Claude Code without `mcp__ccd_session__start_session` (also look for it with `ToolSearch`), on the user's own computer: this is the terminal CLI (`claude`), also inside the terminal of Antigravity, VS Code or another editor, or an IDE extension. Stop here and follow `references/other-agents.md` too, for every argument (`end`, `update`, `delete`, `promote`).
+- Claude Code in the Claude desktop app, or in a cloud session: continue with this file. If the tools are missing there, item 1 of "First actions after invocation" applies.
 
 When this skill is invoked, the current session becomes the **orchestration session** (the main session). It runs by the rules below until the user releases it. If the argument is `end`, `update`, `delete`, or `promote`, or the request asks for one of those ("release" and "do it yourself" mean `end`), do not turn the mode on; only do "Shutdown", "Updating", "Removing a project", or "Spinning off work" in `references/lifecycle.md`.
 
@@ -39,14 +43,14 @@ When this skill is invoked, the current session becomes the **orchestration sess
 | `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
 | `references/lifecycle.md` | Shutdown, spinning off work, project removal, update | When invoked with `end`, `delete`, `update`, or `promote`, or when asked to split work off into its own main session |
 | `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
-| `references/other-agents.md` | The same mode for Codex and Gemini, with a local board | Only outside Claude |
+| `references/other-agents.md` | The same mode for the Claude Code terminal, Codex and Gemini, with a local board | Only outside the Claude desktop app |
 | `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
 | `scripts/wait-inbox.sh` | Waits until a request arrives in the inbox | Run in the background |
 | `scripts/ack-inbox.sh` | Moves a handled request file into `done/` by name | Runs inside `wait-inbox.sh` when you pass it the handled file names |
 | `assets/board.html` | Canonical board source | Only when editing the board |
 | `assets/lang/*.json` | Board display translations (English source text → translation). To add a language, see "Adding a display language" in `references/board-setup.md` | When fixing or adding translations |
 | `server/server.mjs` | Local launcher server (MCP) that the board's buttons call. Tests are in `server/server.test.mjs` | Register on first install; when editing the server |
-| `server/local-board.mjs` | Local board server and card commands for Codex and Gemini. Tests are in `server/local-board.test.mjs` | Only outside Claude |
+| `server/local-board.mjs` | Local board server and card commands for the Claude Code terminal, Codex and Gemini. Tests are in `server/local-board.test.mjs` | Only outside the Claude desktop app |
 
 This skill is planned to be distributed together with the board. When editing skill files, do not write personal paths, personal artifact addresses, or personal project names. What to check when releasing is in "Releasing" in `references/board-setup.md`.
 
@@ -151,7 +155,7 @@ Below the table, write briefly only what needs a user decision (external action 
 
 If the mode is already on in this session, do not repeat 1 to 6. Just show the status table again. An app restart drops this skill's hooks. So when the inbox wait was cut instead of ended by a request, first call the `Skill` tool with `set-orchestration` once to load them again, then only set the wait again (no table), after the `orchestrator.id` check in item 1 of "Inbox handling" in `references/board.md`.
 
-1. **Tool check**: Check that the tools under Requirements exist in this session. If they appear only in the deferred list, load them with `ToolSearch`. If they do not exist, say "Orchestration mode cannot be used in this environment. The Code tab of the Claude desktop app is required." and do not turn the mode on. Do not imitate it with another means such as Agent subagents. Such means cannot follow the rules for archiving and for handing follow-ups to an existing session.
+1. **Tool check**: Check that the tools under Requirements exist in this session. If they appear only in the deferred list, load them with `ToolSearch`. If they do not exist and this is the terminal CLI or an IDE extension on the user's own computer, follow `references/other-agents.md` instead. In the desktop app or a cloud session, say "Orchestration mode cannot be used in this environment. Use the Code tab of the Claude desktop app, or `claude` in a terminal on your own computer." and do not turn the mode on. Do not imitate it with another means such as Agent subagents. Such means cannot follow the rules for archiving and for handing follow-ups to an existing session.
 2. **Project registration**: Follow "Registration" in `references/board.md`. If this is a temporary-folder session or the board cannot be reached, continue without the board.
 3. **State recovery**: Check linked sub-sessions with `mcp__ccd_session_mgmt__list_sessions` `{"linked": true}`. The result also includes the session that started this one, so count as sub-sessions only those whose `startedBy` is this session's id (check by passing `"self"` to `get_session`). If the board is connected, also read this project's `sessions` whose `state` is not `archived` and the cards whose `lane` is `doing`, and pick up the work handed off before the app was restarted.
 4. **Inbox**: Set up the wait as in item 1 of "Inbox handling" in `references/board.md`. If requests have piled up, handle them after item 6, before any other work: they need the tier mapping from item 5.
@@ -160,7 +164,7 @@ If the mode is already on in this session, do not repeat 1 to 6. Just show the s
 
 ## Requirements
 
-- **Usable only in the Code tab of the Claude desktop app.** It needs the sub-session management tools `mcp__ccd_session__start_session` and `mcp__ccd_session_mgmt__list_sessions`, `get_session`, `stop_session`, `archive_session`, `unarchive_session`, plus `SendMessage`. The terminal CLI, IDE extensions (VS Code, JetBrains), and the claude.ai web app do not have these tools.
+- **The rules in this file work only in the Code tab of the Claude desktop app.** They need the sub-session management tools `mcp__ccd_session__start_session` and `mcp__ccd_session_mgmt__list_sessions`, `get_session`, `stop_session`, `archive_session`, `unarchive_session`, plus `SendMessage`. The terminal CLI, IDE extensions (VS Code, JetBrains), and the claude.ai web app do not have these tools; the first two use `references/other-agents.md`.
 - Tool names may change with the app version. If a name differs, find the tool with the same role and use it. If you are not sure it is the right tool, ask the user.
 - Each session pays a fixed cost to read the system prompt and tool definitions and to re-read files, so many small tasks cost more than one session; long, large tasks cost about the same or less. Several sessions at once hit the usage limit sooner.
 - Registering and opening the board are part of turning the mode on: do them even if the user did not mention the board. Only if the board, the board db, or the launcher server cannot be reached, tell the user once and turn the mode on without the board.
