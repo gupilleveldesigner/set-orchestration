@@ -36,6 +36,32 @@ const splitPath = (p) => {
   return [c, id];
 };
 
+/* ---------- decide cards ---------- */
+// The user decides from the card alone. Same rule as the hook in SKILL.md and hasMaterial in assets/board.html.
+function hasMaterial(c) {
+  if (c.route && c.route.wait === true) return true;
+  if (Array.isArray(c.reviewImages) && c.reviewImages.some((x) => /^(\/_blob\/)?[0-9a-f]{32}(?![^])|^data:image\/(png|jpeg|gif|webp|svg\+xml)[^,]*,./i.test(String((x && (x.asset || x.src)) || x).trim()))) return true;
+  const s = (v) => (typeof v === 'string' ? v.trim() : '');
+  const body = s(c.review) || (s(c.decidedAt) ? '' : s(c.detail));
+  const links = [
+    /\[[^\]\n]*\](\([^)\n]*\)|\[[^\]\n]*\])/g, /<a\s[^>]*>[^<]*<\/a>/gi, /[a-z]+:\/\/[!-~]+/gi,
+    /([\x22\x27\x60])([a-z]:|[~.]{0,2})[\\/][^\x22\x27\x60\n]*\1/gi,
+    /(?<![\p{L}\p{N}_])([a-z]:|[~.]{1,2})?[\\/][\p{L}\p{N}_.][\p{L}\p{N}_.\\/-]*/giu,
+    /([\p{L}\p{N}_.-]+[\\/])*[\p{L}\p{N}_()-]+\.[a-z][a-z0-9]{1,4}(?![a-z0-9])/giu,
+    /[\p{L}\p{N}_.-]+([\\/][\p{L}\p{N}_.-]+){2,}/gu
+  ];
+  let n = 0;
+  for (const ch of links.reduce((t, re) => t.replace(re, ' '), body.slice(0, 4000))) if (/[\p{L}\p{N}]/u.test(ch)) n += ch > '\u2e80' ? 2 : 1;
+  return n >= 80;
+}
+const checkDecide = async (op, path, data) => {
+  const [c, id] = splitPath(path);
+  if (c !== 'cards' || !['lane', 'note', 'detail', 'review', 'reviewImages', 'options', 'questions', 'route'].some((k) => k in data)) return;
+  const db = await api('/api/db'), old = op === 'update' && Object.hasOwn(db[c], id) ? db[c][id] : {};
+  const card = { ...old, ...data };
+  if (card.lane === 'decide' && !hasMaterial(card)) throw new Error('Not saved. A card in the decide lane must carry the material itself: the user decides from the card alone and must not have to open a link, a file or another session. Put the content in review (what it is, the actual text, numbers or differences to judge, and what each choice leads to; for a short question, detail is enough, but it does not count while decidedAt is set: remove decidedAt when asking again), or upload pictures with the image command of local-board.mjs and list them in reviewImages. For a screen, design or other visual, a picture is needed. Links and paths do not count; put them in sources as extras. See Material on the card in references/board.md.');
+};
+
 /* ---------- server ---------- */
 const SHIM = `(() => {
   const subs = []; let db = null;
@@ -173,7 +199,11 @@ try {
     const [c, id] = splitPath(a), db = await api('/api/db');
     if (!Object.hasOwn(db[c], id)) die('No such doc: ' + a);
     out(db[c][id]);
-  } else if (cmd === 'set' || cmd === 'update') out(await api('/api/db', { op: cmd, path: a, data: readJson(rest[0] || die('Give a JSON file with the fields.')) }));
+  } else if (cmd === 'set' || cmd === 'update') {
+    const data = readJson(rest[0] || die('Give a JSON file with the fields.'));
+    if (data && typeof data === 'object') await checkDecide(cmd, a, data);
+    out(await api('/api/db', { op: cmd, path: a, data }));
+  }
   else if (cmd === 'delete') out(await api('/api/db', { op: 'delete', path: a }));
   else if (cmd === 'image') {
     const ext = extname(a || '').toLowerCase();

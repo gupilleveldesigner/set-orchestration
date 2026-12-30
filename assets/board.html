@@ -1,5 +1,5 @@
 <title>Orchestration Board</title>
-<meta name="board-version" content="2026-12-25c">
+<meta name="board-version" content="2026-12-30">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -78,6 +78,7 @@ button { cursor: pointer; }
 .why { display: flex; flex-wrap: wrap; gap: 4px; }
 .pill { font-size: 11.5px; padding: 0 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
 .pill.decide { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+.nomat { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; padding: 6px 8px; border-radius: 5px; background: var(--late-bg); color: var(--late); }
 .pill.late { background: var(--late-bg); color: var(--late); border-color: transparent; }
 .pill.ready { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
 .pill.blk { background: var(--surface-2); color: var(--ink-2); }
@@ -755,6 +756,34 @@ function cardNode(c) {
     dbox, acts] : []));
 }
 
+/* 카드만 보고 결정할 수 있는 자료(본문이나 그림)가 있는지. 링크와 파일 경로는 세지 않는다.
+   SKILL.md의 훅, server/local-board.mjs와 같은 규칙이다 */
+function hasMaterial(c) {
+  if (c.route && c.route.wait === true) return true;
+  if (Array.isArray(c.reviewImages) && c.reviewImages.some((x) => /^(\/_blob\/)?[0-9a-f]{32}(?![^])|^data:image\/(png|jpeg|gif|webp|svg\+xml)[^,]*,./i.test(String((x && (x.asset || x.src)) || x).trim()))) return true;
+  const s = (v) => (typeof v === 'string' ? v.trim() : '');
+  const body = s(c.review) || (s(c.decidedAt) ? '' : s(c.detail));
+  const links = [
+    /\[[^\]\n]*\](\([^)\n]*\)|\[[^\]\n]*\])/g, /<a\s[^>]*>[^<]*<\/a>/gi, /[a-z]+:\/\/[!-~]+/gi,
+    /([\x22\x27\x60])([a-z]:|[~.]{0,2})[\\/][^\x22\x27\x60\n]*\1/gi,
+    /(?<![\p{L}\p{N}_])([a-z]:|[~.]{1,2})?[\\/][\p{L}\p{N}_.][\p{L}\p{N}_.\\/-]*/giu,
+    /([\p{L}\p{N}_.-]+[\\/])*[\p{L}\p{N}_()-]+\.[a-z][a-z0-9]{1,4}(?![a-z0-9])/giu,
+    /[\p{L}\p{N}_.-]+([\\/][\p{L}\p{N}_.-]+){2,}/gu
+  ];
+  let n = 0;
+  for (const ch of links.reduce((t, re) => t.replace(re, ' '), body.slice(0, 4000))) if (/[\p{L}\p{N}]/u.test(ch)) n += ch > '\u2e80' ? 2 : 1;
+  return n >= 80;
+}
+function noMaterial(c) {
+  if (hasMaterial(c)) return null;
+  return el('div', { class: 'nomat' }, el('span', null, tr('This card has no material to decide from, only a question, link or path.')),
+    el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => {
+      const extra = (drafts[c.id] || '').trim();
+      drafts[c.id] = 'Put the material I need on this card itself (the actual content or pictures, not a link or file path), then ask again.' + (extra ? '\nNote: ' + extra : '');
+      decideCard(c.id);
+    } }, tr('Ask for the material on the card')));
+}
+
 /* 결정 입력 상자: 보드 카드(pfx 'dec')와 상세 창(pfx 'mdec')이 같은 초안을 공유한다 */
 function decBox(c, pfx) {
   if (c.lane !== 'decide' || !canWrite) return null;
@@ -778,7 +807,7 @@ function decBox(c, pfx) {
   if (qs.length) {
     const sel = picks[c.id] || (picks[c.id] = {});
     ta.placeholder = tr('Add a note, or an answer that is not among the options.');
-    return el('div', { class: 'dbox' },
+    return el('div', { class: 'dbox' }, noMaterial(c),
       ...qs.map((x, i) => el('div', { class: 'q' },
         el('label', null, (i + 1) + '. ' + x.q + (x.options.length ? '' : tr(' (write your answer in the box below)'))),
         x.options.length ? el('div', { class: 'row' }, ...x.options.map((o) => el('button', {
@@ -790,7 +819,7 @@ function decBox(c, pfx) {
         el('button', { class: 'btn sm', type: 'button', disabled: busy.has(c.id), onclick: () => decideMulti(c.id) }, tr('Submit decision')),
         el('span', { class: 'hint' }, tr('Pick an option for each question, then send them together.'))));
   }
-  return el('div', { class: 'dbox' },
+  return el('div', { class: 'dbox' }, noMaterial(c),
     wait ? el('span', { class: 'hint' }, tr('This needs the priciest model (Top tier), so it is waiting. Pick an option below to proceed.')) : null,
     opts.length ? el('div', { class: 'row' }, ...opts.map(pick)) : null,
     el('label', { for: tid }, opts.length ? tr('Note or other answer') : tr('My decision')),
@@ -1097,9 +1126,9 @@ function buildPrompt(c, short, mode) {
     ? '- The card was already moved to doing when it was put in the inbox. The main session writes lane and session; leave them, except lane when you need my decision (below).'
     : '- When you start, first set lane to "doing" and session to this session\'s name. The board only opened a link; it did not move the card.');
   L.push(mode === 'child'
-    ? '- When done, write the result and output paths in note and report. If there is something I must look at myself to judge (a draft text to send, a design, etc.), add a line starting with "To check: " saying what to look at. Otherwise omit that line. The main session moves lane after checking.'
-    : '- When done, write the result and output paths in note and move lane to "done". Passed checks, applied decisions and "nothing to decide" are done. Only when I must open something myself to judge it (a draft text to send, a design, a screen, etc.), move lane to "decide" instead, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"]. If you cannot write that line, it is done.');
-  L.push('- If you need my decision or answer, do not ask in chat. Move lane to "decide" and write one answerable question in note. If there are choices, put them in options as an array of strings. Put any text I must read to decide in the review field (not just a local file path). Then report "asked on the board" and stop. The main session will relay the answer. If there are several things to decide, do not list questions in note, detail or review; put questions that can be answered independently in questions as [{"q": "question", "options": ["choice", ...]}, ...], at most 4 (at most 6 choices each; leave options empty then). I pick a choice per question and send them at once. If there are more than 4, put the rest on new decide cards now (ids ' + c.id + '-q2, -q3; same project, group and session). A question that depends on an earlier answer goes up only after that answer arrives. Whenever this card goes to decide again, rewrite review for the new question, and write {"__delete__": true} to decision, decidedAt, decisionQueuedAt, imageNotes and to whichever of review, reviewImages, options or questions you do not use; otherwise the board shows the old question.');
+    ? '- When done, write the result and output paths in note and report. If there is something I must look at myself to judge (a draft text to send, a design, etc.), add a line starting with "To check: " saying what to look at, and put its content itself in review or reviewImages, not only a link or path. Otherwise omit that line. The main session moves lane after checking.'
+    : '- When done, write the result and output paths in note and move lane to "done". Passed checks, applied decisions and "nothing to decide" are done. Only when I must open something myself to judge it (a draft text to send, a design, a screen, etc.), move lane to "decide" instead, start note with "To check: " naming the files or screens and what to judge, put their content in review or reviewImages as described below, and set options to ["Pass", "Fix it"]. If you cannot write that line, it is done.');
+  L.push('- If you need my decision or answer, do not ask in chat. Move lane to "decide" and write one answerable question in note. If there are choices, put them in options as an array of strings. I decide from the card alone, so in the same write put the material itself in review: what it is, the actual text, numbers or differences to judge, and what each choice leads to (for something visual, pictures in reviewImages as [{"asset": "<32-character asset id>", "caption": "..."}], never a file path; get the id by uploading the picture to the board first with ' + (LOCAL ? 'the image command of local-board.mjs' : 'upload_asset') + '). Never give only a link, a file path or "see the report"; those go in sources as extras. Then report "asked on the board" and stop. The main session will relay the answer. If there are several things to decide, do not list questions in note, detail or review; put questions that can be answered independently in questions as [{"q": "question", "options": ["choice", ...]}, ...], at most 4 (at most 6 choices each; leave options empty then). I pick a choice per question and send them at once. If there are more than 4, put the rest on new decide cards now (ids ' + c.id + '-q2, -q3; same project, group and session). A question that depends on an earlier answer goes up only after that answer arrives. Whenever this card goes to decide again, rewrite review for the new question, and write {"__delete__": true} to decision, decidedAt, decisionQueuedAt, imageNotes and to whichever of review, reviewImages, options or questions you do not use; otherwise the board shows the old question.');
   L.push('- Write all reports, questions and board text in ' + CARD_LANG + '. Do not use any other language.');
   L.push('- Write with update, only the changed fields. Do not erase other fields, except when asking again as above.');
   /* 인계 파일: 맥락이 길어진 세션을 다시 부르지 않고 새 세션이 이 파일로 이어받는다 */
@@ -1373,7 +1402,7 @@ function decisionRequest(c, text) {
     '- Decided on: ' + (c.decidedAt || today()),
     c.note ? '- Card note: ' + c.note : null,
     w.length ? '- Cards waiting on this decision: ' + w.map((x) => x.title + ' (cards/' + x.id + ')').join(', ') : null,
-    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. A "Pass" on a "To check" card needs only its unmerged branch merged, if it has one; then move it to done. If I must open the new result myself to judge it, move it back to decide, start note with "To check: " naming the files or screens and what to judge, and set options to ["Pass", "Fix it"].',
+    '- The card was moved to doing (applying the decision). Apply the decision, check it, then move it to done and report. A "Pass" on a "To check" card needs only its unmerged branch merged, if it has one; then move it to done. If I must open the new result myself to judge it, move it back to decide, start note with "To check: " naming the files or screens and what to judge, put their content itself in review or reviewImages (not only a link or path), and set options to ["Pass", "Fix it"].',
     '',
     '--- User decision (verbatim) ---',
     text

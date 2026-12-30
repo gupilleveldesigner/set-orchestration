@@ -288,5 +288,7 @@
  "Opened the main session. ": "メインセッションを開きました。",
  "Open the main session in the Claude app. ": "Claude アプリでメインセッションを開いてください。",
  "Paste the copied request there and send it to set the inbox wait again.": "コピーした依頼を貼り付けて送信すると、受信箱の待機がかけ直されます。",
- "Automatic copy is blocked. Ask it there to set the inbox wait again.": "自動コピーがブロックされています。そのセッションに受信箱の待機をかけ直すよう送ってください。"
+ "Automatic copy is blocked. Ask it there to set the inbox wait again.": "自動コピーがブロックされています。そのセッションに受信箱の待機をかけ直すよう送ってください。",
+ "This card has no material to decide from, only a question, link or path.": "このカードには判断に使う資料がなく、質問やリンク、パスだけがあります。",
+ "Ask for the material on the card": "カードに資料を載せるよう頼む"
 }

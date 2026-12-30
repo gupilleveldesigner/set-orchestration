@@ -288,5 +288,7 @@
  "Opened the main session. ": "已打开总控会话。",
  "Open the main session in the Claude app. ": "请在 Claude 应用中打开总控会话。",
  "Paste the copied request there and send it to set the inbox wait again.": "粘贴复制的请求并发送，即可重新设置收件箱等待。",
- "Automatic copy is blocked. Ask it there to set the inbox wait again.": "自动复制被阻止。请在该会话中发送消息，让它重新设置收件箱等待。"
+ "Automatic copy is blocked. Ask it there to set the inbox wait again.": "自动复制被阻止。请在该会话中发送消息，让它重新设置收件箱等待。",
+ "This card has no material to decide from, only a question, link or path.": "此卡片没有可供决定的材料，只有问题、链接或路径。",
+ "Ask for the material on the card": "要求把材料放到卡片上"
 }

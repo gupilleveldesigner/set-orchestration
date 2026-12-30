@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const md = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8');
-const [model, work, stop] = [...md.matchAll(/^\s+(node -e ".*")\r?$/gm)].map((m) => m[1]);
+const [model, work, decide, stop] = [...md.matchAll(/^\s+(node -e ".*")\r?$/gm)].map((m) => m[1]);
 const H = mkdtempSync(join(tmpdir(), 'shook-')), P = join(H, 'proj'), I = join(H, '.claude', 'board-inbox', 'demo');
 mkdirSync(P); mkdirSync(join(I, 'new'), { recursive: true });
 writeFileSync(join(H, '.claude', 'board-projects.json'), JSON.stringify({ projects: { demo: { folder: P } } }));
@@ -73,6 +73,27 @@ try {
   assert.deepEqual(['**No session**: none open', '**No session:** '].map((prompt) => sub([typed, ...refused, me], { prompt })), [0, 2], 'a bold label alone is no reason');
   rmSync(join(P, '.git'), { recursive: true });
   assert.equal(sub([typed, me]), 2, 'also without git');
+  // A decide card carries its material; links and paths do not count.
+  const long = 'The draft now opens with the refund rule: customers get their money back within 14 days, and shipping is not refunded. Pass sends this text as is.';
+  const ko = '첫 문단은 환불 기간을 14일로 바꿨고 배송비는 환불하지 않는다고 적었습니다. 통과를 고르면 이 문구가 그대로 발송됩니다.';
+  const good = [{ review: long }, { detail: ko }, { review: '返金期限を14日に変更し、送料は返金しないと明記しました。config.jsonの既定値も変更済みです。承認するとこの文面がそのまま顧客に送信され、却下すると現在の30日のままになります。' }, { reviewImages: [{ asset: 'a'.repeat(32) }] }, { route: { wait: true } }];
+  const poor = [{}, { note: long }, { review: 'https://example.com/' + 'a'.repeat(200) }, { review: '[' + long + '](https://example.com)' }, { detail: '자세한 내용은 docs/보고서/final-report.md를 열어 확인해 주세요.' },
+    { review: 'See C:\\work\\report.docx', detail: long }, { detail: long, decidedAt: '2026-01-01' }, { reviewImages: [{ src: 'https://example.com/a.png' }] }, { sources: ['docs/a.md'] },
+    { review: '검토할 문서: 산출물/마케팅/상반기캠페인성과분석최종보고서.pdf 파일을 열어 확인한 뒤 통과 여부를 정해 주세요.' }, { review: 'docs/reports/quarterly-review/final-draft outputs/design/homepage-redesign/version-three docs/analysis/comparison' },
+    { review: `[${long}][1]\n\n[1]: https://example.com` }, { review: `<a href="https://e.com/x">${long}</a>` }, { review: `"C:\\Users\\me\\${long}.docx"` },
+    { route: { wait: { __delete__: true } } }, { reviewImages: [{ src: 'data:image/avif;base64,AAAA' }] }];
+  const put = (data, tool_name = 'mcp__claude-artifacts__db_write') => hook(decide, { tool_name, agent_id: 'sub', tool_input: { ops: [{ op: 'update', path: 'cards/a', data }] } });
+  for (const c of good) assert.equal(put({ lane: 'decide', ...c }).status, 0, 'has material: ' + JSON.stringify(c));
+  for (const c of poor) { const r = put({ lane: 'decide', ...c }); assert.equal(r.status, 2, 'no material: ' + JSON.stringify(c)); assert.match(r.stderr, /card alone/); }
+  assert.equal(put({ lane: 'done', note: 'docs/a.md' }).status, 0, 'only the decide lane');
+  const old = (tool_input) => hook(decide, { tool_name: 'ArtifactData', tool_input }).status;
+  assert.deepEqual([old({ data: { lane: 'decide' } }), old({ data: '{"lane":"decide"}' }), old({ action: 'get', path: 'cards/a' }), old({ action: 'query', collection: 'cards', lane: 'decide' }), old({ collection: 'cards', where: { lane: 'decide' } })], [2, 2, 0, 0, 0], 'reading is free');
+  writeFileSync(join(H, 'c.txt'), JSON.stringify({ lane: 'decide', note: 'q' }));
+  assert.equal(hook(decide, { tool_input: { files: [{ op: 'set', path: 'cards/a', file_path: join(H, 'c.txt') }] } }).status, 2, 'written from a file');
+  assert.equal(hook(decide, { tool_input: { path: 'cards/a', field: 'lane', old_str: 'doing', new_str: 'decide' } }).status, 2);
+  // The board page holds the same rule.
+  const page = readFileSync(new URL('../assets/board.html', import.meta.url), 'utf8'), has = new Function(/function hasMaterial[\s\S]*?\n}\n/.exec(page)[0] + 'return hasMaterial')();
+  assert.deepEqual([good.every(has), poor.some(has)], [true, false]);
   writeFileSync(join(I, '.waiting'), '123');
   assert.equal(hook(stop, {}).stdout, '', 'the wait is alive');
   writeFileSync(join(I, '.waiting'), 'stopped');
