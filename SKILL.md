@@ -24,7 +24,7 @@ hooks:
 
 **Check the host first. What counts is the program you run in, not the model or the editor around it.**
 
-- Not Claude Code (for example Codex, or Antigravity's own agent, also when it runs a Claude model): stop here and follow `references/other-agents.md` instead of this file.
+- Not Claude Code (for example Codex, Gemini CLI, OpenCode, Qwen Code, Copilot CLI, Antigravity's own agent, or any other program, on any model, also a Claude model): stop here and follow `references/other-agents.md` instead of this file.
 - Claude Code without `mcp__ccd_session__start_session` (also look for it with `ToolSearch`), on the user's own computer: this is the terminal CLI (`claude`), also inside the terminal of Antigravity, VS Code or another editor, or an IDE extension. Stop here and follow `references/other-agents.md` too, for every argument (`end`, `update`, `delete`, `promote`).
 - Claude Code in the Claude desktop app, or in a cloud session: continue with this file. If the tools are missing there, item 1 of "First actions after invocation" applies.
 
@@ -43,14 +43,15 @@ When this skill is invoked, the current session becomes the **orchestration sess
 | `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
 | `references/lifecycle.md` | Shutdown, spinning off work, project removal, update | When invoked with `end`, `delete`, `update`, or `promote`, or when asked to split work off into its own main session |
 | `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
-| `references/other-agents.md` | The same mode for the Claude Code terminal, Codex and Gemini, with a local board | Only outside the Claude desktop app |
+| `references/other-agents.md` | The same mode for the Claude Code terminal, Codex, Gemini and any other CLI, with a local board | Only outside the Claude desktop app |
 | `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
 | `scripts/wait-inbox.sh` | Waits until a request arrives in the inbox | Run in the background |
 | `scripts/ack-inbox.sh` | Moves a handled request file into `done/` by name | Runs inside `wait-inbox.sh` when you pass it the handled file names |
 | `assets/board.html` | Canonical board source | Only when editing the board |
 | `assets/lang/*.json` | Board display translations (English source text → translation). To add a language, see "Adding a display language" in `references/board-setup.md` | When fixing or adding translations |
 | `server/server.mjs` | Local launcher server (MCP) that the board's buttons call. Tests are in `server/server.test.mjs` | Register on first install; when editing the server |
-| `server/local-board.mjs` | Local board server and card commands for the Claude Code terminal, Codex and Gemini. Tests are in `server/local-board.test.mjs` | Only outside the Claude desktop app |
+| `server/local-board.mjs` | Local board server and card commands for the Claude Code terminal, Codex, Gemini and any other CLI. Tests are in `server/local-board.test.mjs` | Only outside the Claude desktop app |
+| `server/worker.mjs` | Runs any command-line agent as a background worker, through `local-board.mjs`. Tests are in `server/worker.test.mjs` | Only outside the Claude desktop app |
 
 This skill is planned to be distributed together with the board. When editing skill files, do not write personal paths, personal artifact addresses, or personal project names. What to check when releasing is in "Releasing" in `references/board-setup.md`.
 
