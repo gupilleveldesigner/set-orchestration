@@ -29,6 +29,25 @@ try {
   assert.ok(!('decidedAt' in JSON.parse(run('get', 'cards/a').text)), '__delete__ removes the field');
   for (const bad of ['cards/none', 'cards/__proto__', 'x/a', 'cards/a/b']) assert.equal(run('update', bad, file({ x: 1 })).status, 1, bad);
 
+  {
+    // A decide card carries its material; links and paths do not count.
+    const base = { title: 'm', project: 'demo' };
+    const long = 'The draft now opens with the refund rule: customers get their money back within 14 days, and shipping is not refunded. Pass sends this text as is.';
+    const ko = '첫 문단은 환불 기간을 14일로 바꿨고 배송비는 환불하지 않는다고 적었습니다. 통과를 고르면 이 문구가 그대로 발송됩니다.';
+    const good = [{ review: long }, { detail: ko }, { review: '返金期限を14日に変更し、送料は返金しないと明記しました。config.jsonの既定値も変更済みです。承認するとこの文面がそのまま顧客に送信され、却下すると現在の30日のままになります。' }, { reviewImages: [{ asset: 'a'.repeat(32) }] }, { route: { wait: true } }];
+    const poor = [{}, { note: long }, { review: 'https://example.com/' + 'a'.repeat(200) }, { review: '[' + long + '](https://example.com)' }, { detail: '자세한 내용은 docs/보고서/final-report.md를 열어 확인해 주세요.' },
+      { review: 'See C:\\work\\report.docx', detail: long }, { detail: long, decidedAt: '2026-01-01' }, { reviewImages: [{ src: 'https://example.com/a.png' }] }, { sources: ['docs/a.md'] },
+      { review: '검토할 문서: 산출물/마케팅/상반기캠페인성과분석최종보고서.pdf 파일을 열어 확인한 뒤 통과 여부를 정해 주세요.' }, { review: 'docs/reports/quarterly-review/final-draft outputs/design/homepage-redesign/version-three docs/analysis/comparison' },
+      { review: `[${long}][1]\n\n[1]: https://example.com` }, { review: `<a href="https://e.com/x">${long}</a>` }, { review: `"C:\\Users\\me\\${long}.docx"` },
+      { route: { wait: { __delete__: true } } }, { reviewImages: [{ src: 'data:image/avif;base64,AAAA' }] }];
+    for (const c of good) assert.equal(run('set', 'cards/m', file({ ...base, lane: 'decide', ...c })).status, 0, JSON.stringify(c));
+    for (const c of poor) assert.match(run('set', 'cards/m', file({ ...base, lane: 'decide', ...c })).stderr, /Not saved/, JSON.stringify(c));
+    run('set', 'cards/m', file({ ...base, lane: 'doing', review: long }));
+    assert.equal(run('update', 'cards/m', file({ lane: 'decide' })).status, 0, 'material already on the card counts');
+    assert.equal(run('update', 'cards/m', file({ review: { __delete__: true } })).status, 1, 'it cannot be taken away');
+    assert.equal(await raw('/api/db', { 'content-type': 'application/json', origin: U }, JSON.stringify({ op: 'set', path: 'cards/u', data: { ...base, lane: 'decide' } })), 200, 'the user may move any card on the page');
+  run('delete', 'cards/m'); run('delete', 'cards/u');
+  }
   // A card the board could not file is refused, and the message names the field and the allowed values.
   run('update', 'projects/demo', file({ groups: ['공통'], owners: ['나', 'Claude'] }));
   const good = { title: 'b', lane: 'doing', project: 'demo', group: '공통', owner: '나' };

@@ -17,9 +17,12 @@ This comes when the user presses "Audit all cards" on the board. The job is to m
    | `verify` (an older lane) | If `note` starts with "To check:", move it to `decide` and set `options` to "Pass" and "Fix it" in the card language. Otherwise (verification passed, decision applied, "nothing to decide") move it to `done` |
    | A "To check" card, but the output file in `note` or `sources` does not exist | Write that in `note` and report it |
    | `doing`, `decidedAt` is set, `decisionQueuedAt` is empty, and no request for that card is in inbox `new/` | Pass the verbatim decision to the owning session and write `decisionQueuedAt`. Passing on the user's decision is not new work |
+   | `decide`, but the card itself lacks what the user needs to decide (only a question, link or path) | Add it as in "Material on the card" in `board.md`, from the output files or the owning session |
    | `route.wait` but not in `decide` | Rewrite `route` without `wait`, and if there is still something to ask, move it to `decide` |
    | `after` points to a card that does not exist | Remove that id from `after` |
    | `group` or `owner` is not in `groups` / `owners` of the project document | Fix it to the right value in the list. If you do not know the right value, put "unclassified" at the start of `note` and move it to `decide` to ask |
+
+   Every move to `decide` needs the material in the same write ("Material on the card" in `board.md`). For such cards the subagent also returns the existing `review`, `detail` and `reviewImages` verbatim, or the content missing from the card, and the main session sends it with `lane`.
 
 3. Match the `sessions` documents whose `state` is not `archived` to the `list_sessions` result too (`state`; archived ones are `archived`).
 4. `update` the result into `projects/<id>` as `audit: {at: "<ISO time>", text: "N cards · fixed n · decision needed m"}`. The board shows it as "Last audit". In chat, report only the cards you fixed, in a table.
