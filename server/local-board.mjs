@@ -5,6 +5,7 @@
 //   register <folder> [--id] [--name]  register a project folder and create its project doc
 //   list <cards|sessions|projects> [project id]      get <collection/id>
 //   set|update <collection/id> <data.json>           delete <collection/id>
+//   check [project id]                 list misfiled cards (project, title, lane, group, owner) and missing project lists; exit code 1 if any
 //   image <picture file>               store a picture and print the value for a card's review images
 //   wait <project id>                  block until a board request arrives, print the file paths, exit
 //   ack <project id> <file name ...>   move handled requests to done/
@@ -35,6 +36,31 @@ const splitPath = (p) => {
   if (!COLLS.includes(c) || !ID_RE.test(id || '') || more !== undefined) throw new Error('Path must be cards/<id>, sessions/<id> or projects/<id>.');
   return [c, id];
 };
+// Raise this when the running server must be replaced by newer code: `start` restarts a server that reports a lower number.
+const REV = 1;
+const LANES = ['todo', 'doing', 'decide', 'done'];
+// What is wrong with a card's filing fields. The board page (oddItems in assets/board.html) shows such cards as "Misfiled cards".
+// With old, only fields whose value changes are checked, so a card that is already misfiled can still be edited and repaired.
+const cardProblems = (projects, card, old) => {
+  const bad = [], changed = (k) => !old || card[k] !== old[k];
+  const p = typeof card.project === 'string' && Object.hasOwn(projects, card.project) ? projects[card.project] : null;
+  if (changed('project') && !p) bad.push(`project ${card.project ? JSON.stringify(card.project) + ' is not registered' : 'is missing'} (registered: ${Object.keys(projects).join(', ') || 'none'})`);
+  if (changed('title') && (typeof card.title !== 'string' || !card.title.trim())) bad.push('title is missing');
+  if (changed('lane') && !LANES.includes(card.lane)) bad.push(`lane ${card.lane ? JSON.stringify(card.lane) + ' is unknown' : 'is missing'} (allowed: ${LANES.join(', ')})`);
+  // Another project has other lists. A card adopted from no project is let through: the board page sends only the project.
+  const moved = old && changed('project') && typeof old.project === 'string' && Object.hasOwn(projects, old.project);
+  for (const [k, list] of [['group', p?.groups], ['owner', p?.owners]])
+    if ((changed(k) || moved) && card[k] && Array.isArray(list) && list.length && !list.map(String).includes(card[k])) bad.push(`${k} ${JSON.stringify(card[k])} is not in ${k}s of projects/${card.project} (allowed: ${list.join(', ')})`);
+  return bad;
+};
+const misfiled = (db, project) => [
+  // Without these lists group and owner cannot be checked, so a wrong value would pass unnoticed.
+  ...Object.entries(db.projects).filter(([id]) => !project || id === project).map(([id, p]) => ({ id: 'projects/' + id, title: p?.name,
+    problems: ['groups', 'owners'].filter((k) => !Array.isArray(p?.[k]) || !p[k].length).map((k) => k + ' list is missing') })),
+  ...Object.entries(db.cards).map(([id, c]) => [id, c || {}])
+    .filter(([, c]) => !project || c.project === project || typeof c.project !== 'string' || !Object.hasOwn(db.projects, c.project))
+    .map(([id, c]) => ({ id: 'cards/' + id, title: c.title, problems: cardProblems(db.projects, c) }))
+].filter((c) => c.problems.length);
 
 /* ---------- decide cards ---------- */
 // The user decides from the card alone. Same rule as the hook in SKILL.md and hasMaterial in assets/board.html.
@@ -110,6 +136,10 @@ async function serve() {
     // {"__delete__": true} as a value removes that field, as on the Claude board (references/board.md).
     else if (op === 'set' || op === 'update') next[c][id] = Object.fromEntries(Object.entries(op === 'set' ? data : { ...old, ...data }).filter(([, v]) => v?.__delete__ !== true));
     else throw new Error('Unknown op.');
+    if (c === 'cards' && op !== 'delete') {
+      const bad = cardProblems(db.projects, next.cards[id], op === 'update' ? old : null);
+      if (bad.length) throw new Error(`Not saved: ${path}: ${bad.join('; ')}.`);
+    }
     // shortcut: the whole file is rewritten and resent on every change, move to per-doc files past a few thousand cards.
     writeFileSync(`${DB}.${process.pid}.tmp`, JSON.stringify(next, null, 1), 'utf8');
     renameSync(`${DB}.${process.pid}.tmp`, DB);
@@ -138,7 +168,7 @@ async function serve() {
       }
       if (path === '/') return send(200, 'text/html; charset=utf-8', PAGE + readFileSync(join(ROOT, 'assets/board.html'), 'utf8') + '</body></html>');
       if (path === '/shim.js') return send(200, 'text/javascript; charset=utf-8', SHIM);
-      if (path === '/api/ping') return json(200, { board: 'set-orchestration', home: HOME });
+      if (path === '/api/ping') return json(200, { board: 'set-orchestration', home: HOME, rev: REV });
       if (path === '/api/db') return json(200, load());
       if (path === '/api/events') {
         load();
@@ -171,8 +201,11 @@ const box = (id) => { if (!ID_RE.test(id || '')) die('Give the project id.'); re
 const waiting = (id) => { const d = join(box(id), 'new'); if (!existsSync(d)) die('Project is not registered: ' + id); return readdirSync(d).filter((f) => f.endsWith('.md') && !f.startsWith('.')).sort().map((f) => join(d, f)); };
 
 async function start() {
-  const up = () => api('/api/ping').then((p) => p.board === 'set-orchestration' && p.home === HOME, () => false);
+  const ping = () => api('/api/ping').then((p) => (p.board === 'set-orchestration' && p.home === HOME ? p : null), () => null);
+  const up = async () => ((await ping())?.rev || 0) >= REV;
   if (!(await up())) {
+    // A server started before an update keeps the old code, without the newer checks.
+    if (await ping()) { await api('/api/stop', {}); for (let i = 0; i < 25 && (await ping()); i++) await sleep(200); }
     spawn(process.execPath, [SELF, 'serve'], { cwd: homedir(), detached: true, stdio: 'ignore', windowsHide: true }).unref();
     for (let i = 0; i < 25 && !(await up()); i++) await sleep(200);
     if (!(await up())) die(`The board server did not start. See why with: node "${SELF}" serve`);
@@ -194,7 +227,17 @@ try {
     out(p);
   } else if (cmd === 'list') {
     if (!COLLS.includes(a)) die('Give cards, sessions or projects.');
-    out(Object.entries((await api('/api/db'))[a]).map(([id, d]) => ({ id, ...d })).filter((d) => !rest[0] || d.project === rest[0]));
+    const db = await api('/api/db');
+    out(Object.entries(db[a]).map(([id, d]) => ({ id, ...d })).filter((d) => !rest[0] || d.project === rest[0]));
+    // A card without a project is left out of a project's list, so say that it exists.
+    const n = a === 'cards' ? misfiled(db, rest[0]).length : 0;
+    if (n) console.error(`${n} filing problems (misfiled cards or missing project lists). List them with: check ${rest[0] || ''}`.trim());
+  } else if (cmd === 'check') {
+    const db = await api('/api/db');
+    if (a && !Object.hasOwn(db.projects, a)) die('Project is not registered: ' + a);
+    const bad = misfiled(db, a);
+    out(bad);
+    if (bad.length) process.exitCode = 1;
   } else if (cmd === 'get') {
     const [c, id] = splitPath(a), db = await api('/api/db');
     if (!Object.hasOwn(db[c], id)) die('No such doc: ' + a);
@@ -225,5 +268,5 @@ try {
       renameSync(from, join(box(a), 'done', n)); console.log('Moved: ' + n);
     }
     console.log('Left in new/:\n' + waiting(a).join('\n') + '\nNext: start the wait again now.');
-  } else die(readFileSync(SELF, 'utf8').split('\n').slice(1, 12).join('\n').replace(/^\/\/ ?/gm, ''));
+  } else die(readFileSync(SELF, 'utf8').split('\n').slice(1, 11).join('\n').replace(/^\/\/ ?/gm, ''));
 } catch (e) { die(e.message); }

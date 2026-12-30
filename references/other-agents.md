@@ -55,9 +55,9 @@ This was tested only in the Antigravity app, with one conversation at a time. No
 
 If the mode is already on, only show the status again.
 
-1. `BOARD start`. It prints the board address. Starting it again is harmless.
-2. `BOARD register "<absolute project folder>"`. Note `id`. If `BOARD get projects/<id>` has no `owners`, set the project doc defaults from "Registration" in `references/board.md`, with this host's name (Codex, Gemini or Claude) in `owners`.
-3. `BOARD list cards <id>`: pick up cards in `doing` and check whether their work is finished.
+1. `BOARD start`. It prints the board address. Starting it again is harmless; after a skill update it also replaces a server that still runs the old code.
+2. `BOARD register "<absolute project folder>"`. Note `id`. If `BOARD get projects/<id>` has no `groups` or no `owners`, set the missing project doc defaults from "Registration" in `references/board.md`, with this host's name (Codex, Gemini or Claude) in `owners`.
+3. `BOARD check <id>`: repair everything it lists with `BOARD update` (it names the field and the allowed values). A listed card without a project can belong to another project: give it this `<id>` only if its content fits, otherwise report it and leave it alone. Then `BOARD list cards <id>`: pick up cards in `doing` and check whether their work is finished.
 4. Start `BOARD wait <id>` in the background. If requests are already there it prints them at once; handle them right after step 5, which sets the models they need.
 5. Map the tiers to models: top = strongest, mid = default for real work, low = fastest and cheapest. Always pass the model: starting this mode is the user's request for it. Use the first of these that applies:
    - The mapping the user names, now or later. A family or a single model is enough ("Claude for the workers"): fill all three tiers from it without asking. Save them for the next start in `~/.agents/orchestration-board/tier-models.json` as `{"gemini": {"top": "<model>", "mid": "<model>", "low": "<model>"}}` (key `gemini`, `codex` or `claude`; keep the other hosts' entries), but only models this host can start. If this host already has an entry, replace it only when the user means the default ("default", "from now on"); otherwise use the named models in this session only, and say so.
@@ -83,14 +83,15 @@ Write the brief so it stands alone, in the user's language: the goal and why the
 
 Before handing off, create the card or move it to `doing`. When the result has passed your check, write it in `note` and move the card to `done`. If the user must look at something to judge it, use `decide` and start `note` with "To check: ".
 
-Final-turn checklist before every report to the user: (a) did every finished card that needs a user judgment go to `decide`? (b) for a visual/UI/graphic/design change, did I attach a real screenshot via `BOARD image` → `reviewImages`, and open it myself to check it looks right, instead of only writing a local file path? (c) is chat limited to the status table and card IDs? (d) is `BOARD wait` running? If you have not read "Core rules" in this turn range, reread them first.
+Final-turn checklist before every report to the user: (a) did every finished card that needs a user judgment go to `decide`? (b) for a visual/UI/graphic/design change, did I attach a real screenshot via `BOARD image` → `reviewImages`, and open it myself to check it looks right, instead of only writing a local file path? (c) is chat limited to the status table and card IDs? (d) is `BOARD wait` running? (e) does `BOARD check <project id>` list nothing, apart from cards of other projects that you already reported? If you have not read "Core rules" in this turn range, reread them first.
 
 ## Writing to the board
 
 Follow "db schema" and "Card writing rules" in `references/board.md`; the fields are the same. Where that file uses an artifact tool, use:
 
 - Read: `BOARD list cards <project id>`, `BOARD get cards/<card id>`
-- Write: put the changed fields in a UTF-8 JSON file, then `BOARD update cards/<card id> <file>` (new card: `BOARD set …`). Pass a file, not inline JSON: shells break quotes and non-English text
+- Write: put the changed fields in a UTF-8 JSON file, then `BOARD update cards/<card id> <file>` (new card: `BOARD set …`, with `project`, `title`, `lane`, `group` and `owner`). Pass a file, not inline JSON: shells break quotes and non-English text
+- The board refuses a card with a missing or unregistered `project`, no `title`, an unknown `lane`, or a `group` or `owner` that is not in the project doc's `groups` / `owners`. "Not saved" names the field and the allowed values: fix the JSON and send it again. `owner` is stored data in the project's language (`나`, not `Me`). Do not build a new card from an older card's JSON without checking these fields
 - Pictures for review: `BOARD image <file>` prints the value to put in the card's images
 - Undelivered decisions: in `BOARD list cards`, cards that have `decidedAt` but no `decisionQueuedAt`
 - Skip push notifications, `sessions` docs and `projects/<id>.orchestrator`. They hold Claude app session ids
