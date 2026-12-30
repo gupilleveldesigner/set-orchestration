@@ -1,5 +1,5 @@
 <title>Orchestration Board</title>
-<meta name="board-version" content="2026-12-25c">
+<meta name="board-version" content="2026-12-30">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -1306,7 +1306,7 @@ function openForm(c) {
   refill($('f-group'), groups(), c && c.group);
   refill($('f-owner'), owners(), c && c.owner);
   $('f-group').value = c && c.group ? c.group : (filter !== 'all' ? filter : groups()[0]);
-  $('f-lane').value = c ? c.lane : 'todo';
+  $('f-lane').value = !c ? 'todo' : LANE_T[c.lane] ? c.lane : 'decide'; /* 없어진 칸(verify 등)은 빈 값으로 저장되지 않게 한다 */
   $('f-owner').value = c && c.owner ? c.owner : owners()[0];
   const pin = c && c.route && c.route.by === 'user' ? c.route : null;
   $('f-tier').value = pin && TIERS.includes(tierOf(pin.tier)) ? tierOf(pin.tier) : '';
