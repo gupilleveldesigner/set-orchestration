@@ -4,8 +4,9 @@ Read this only when the first line of an inbox request is `Audit all board cards
 
 ## Procedure
 
-This comes when the user presses "Audit all cards" on the board. The job is to make what the board says match the actual state. One mid-tier `Agent` subagent (`Shared folder: no edits`), given the names of this session's running subagents (it cannot see them), does the looking in steps 1 to 3 without writing anything, and returns the number of cards checked and only what is off, one line each: id, `version`, problem, fix, and any undelivered decision verbatim. The main session makes the changes. Do not start a new session or hand off new work. Move cards that need work to `decide` and ask.
+This comes when the user presses "Audit all cards" on the board. The job is to make what the board says match the actual state. One mid-tier `Agent` subagent (`Shared folder: no edits`), given the names of this session's running subagents (it cannot see them), does the looking in steps 0 to 3 without writing anything, and returns the number of cards checked and only what is off, one line each: id, `version`, problem, fix, and any undelivered decision verbatim. The main session makes the changes. Do not start a new session or hand off new work. Move cards that need work to `decide` and ask.
 
+0. Look for cards whose `project` is missing or not a registered project id. The filter in step 1 cannot return them. On the local board, run `BOARD check <project id>`; on the Claude board, get all of `cards` with `as_file: true` and `Grep` or parse the saved file. If a card's `group`, `session` and content fit this project, write `project`; otherwise report it and leave it alone.
 1. `query` `cards` in one go with the filters `project` = this project and `lane` != `done`, and look at `list_sessions {"linked": true}` once.
 2. For each card, look at the following, and `update` only the ones that are off. Put one line at the start of `note`: "Audit <date>: <what was fixed>".
 
