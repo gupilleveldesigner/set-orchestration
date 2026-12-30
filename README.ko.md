@@ -28,10 +28,28 @@ git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/
 
 Codex에서는 `$set`을 입력해 목록에서 고르고(전체 이름 `$set-orchestration:set-orchestration`), Antigravity에서는 `/set-orchestration`으로 켭니다. 규칙은 `references/other-agents.md`에 있습니다. 로컬 보드는 내 컴퓨터에서만 열리고, Claude 보드와 카드를 따로 가지며, Claude 세션을 여는 버튼은 없습니다. 실수를 막는 Claude 훅도 동작하지 않습니다. 두 도구에서 실제 작업을 처음부터 끝까지 돌려 보는 것과, 보드 요청으로 Codex를 깨우는 것은 아직 시험하지 않았습니다.
 
+## 다른 CLI·다른 LLM에서 쓰기
+
+내 컴퓨터에서 셸 명령을 실행할 수 있는 에이전트 프로그램이면 무엇이든 총괄 세션이 될 수 있습니다. 모델은 로컬 모델을 포함해 무엇이든 됩니다. 그 프로그램에 서브에이전트 도구가 없거나, 그 프로그램에서 못 쓰는 모델을 쓰고 싶으면 다른 명령줄 에이전트를 백그라운드 작업자로 띄웁니다(`server/worker.mjs`). 총괄과 작업자마다 프로그램이 달라도 됩니다. 예를 들어 설계는 한 프로그램에, 코딩은 다른 프로그램에 맡길 수 있습니다.
+
+1. 위와 같이 `~/.agents/skills/set-orchestration`에 받습니다. Codex, Gemini CLI, OpenCode, Qwen Code, Copilot CLI, Crush, Goose, Mistral Vibe가 이 폴더를 읽습니다.
+2. 그 프로그램의 스킬 명령으로 켭니다. 스킬 기능이 없는 프로그램에서는 이렇게 입력합니다.
+
+   ```
+   ~/.agents/skills/set-orchestration/references/other-agents.md 를 읽고, 이 폴더에서 거기 적힌 메인 세션으로 일해줘.
+   ```
+
+- 바로 쓸 수 있는 작업자: Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, OpenCode, Crush, Goose, Mistral Vibe, aider. 다른 프로그램은 `~/.agents/orchestration-board/agents.json`에 짧은 항목을 추가하면 됩니다(형식은 `references/other-agents.md`).
+- 각 프로그램의 설치와 로그인은 직접 해 두어야 합니다.
+- 작업자는 기본으로 그 프로그램의 제한된 권한만 씁니다. 승인을 끄는 `--full`은 사용자가 허락해야 씁니다. 제한 범위는 프로그램마다 다릅니다. OpenCode는 기본 상태에서도 묻지 않고 셸 명령을 실행하고, Qwen Code는 폴더 밖 파일도 고칠 수 있으며, Crush와 Goose는 승인을 끈 상태로만 실행됩니다.
+- 백그라운드 명령이 끝나도 깨어나지 않는 프로그램은 작업자가 도는 동안이나 다음에 말을 걸 때 보드 버튼을 처리합니다.
+- 리눅스에서 실제 프로그램을 모의 모델 서버에 붙여 확인했습니다. 실제 모델, Windows, macOS에서는 아직 시험하지 않았습니다.
+
 ## 요구 환경
 
 - **Claude 데스크탑 앱(Windows/macOS)의 Code 탭**이 기본 환경입니다. 하위 세션을 만들고, 이어서 지시하고, 보관하는 데 이 앱의 도구를 씁니다.
 - **터미널 CLI(`claude`)** 에서는 서브에이전트와 로컬 보드로 동작합니다. VS Code·JetBrains 확장도 같은 방식을 따르지만 시험하지 않았습니다.
+- **다른 에이전트 CLI**(Codex, Gemini, OpenCode 등)에서는 서브에이전트나 작업자, 그리고 로컬 보드로 동작합니다.
 - 클라우드 세션(claude.ai/code)은 지원하지 않습니다.
 - **Node.js 18 이상**: 스킬의 훅, 등록 스크립트, 보드 런처 서버가 씁니다.
 - 사용량은 작업 규모에 따라 다릅니다.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local board for agents without Claude artifacts (Codex, Gemini/Antigravity). See references/other-agents.md.
+// Local board for agents without Claude artifacts (Claude Code terminal, Codex, Gemini, any other CLI). See references/other-agents.md.
 // Serves the same assets/board.html on 127.0.0.1 and keeps the cards in one JSON file. Node built-ins only.
 //   start | stop                       start the board server in the background (prints the address) / stop it
 //   register <folder> [--id] [--name]  register a project folder and create its project doc
@@ -7,8 +7,9 @@
 //   set|update <collection/id> <data.json>           delete <collection/id>
 //   check [project id]                 list misfiled cards (project, title, lane, group, owner) and missing project lists; exit code 1 if any
 //   image <picture file>               store a picture and print the value for a card's review images
-//   wait <project id>                  block until a board request arrives, print the file paths, exit
+//   wait <project id> [--timeout <s>]  block until a board request or a worker's end arrives, print the file paths, exit
 //   ack <project id> <file name ...>   move handled requests to done/
+//   worker <command>                   run any command-line agent as a worker; commands: agents start send status result stop
 import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -225,11 +226,19 @@ try {
     mkdirSync(BLOBS, { recursive: true }); copyFileSync(a, join(BLOBS, id + ext));
     console.log('/_blob/' + id);
   } else if (cmd === 'wait') {
-    let f;
-    while (!(f = waiting(a)).length) await sleep(2000);
+    // Hosts that no background command can wake wait in the foreground, in slices shorter than their command time limit.
+    const s = rest[0] === undefined ? Infinity : rest[0] === '--timeout' && rest[1]?.trim() ? Number(rest[1]) : NaN;
+    if (!(s >= 0)) die('Give --timeout a number of seconds.');
+    const end = Date.now() + s * 1000;
+    const { reportLost } = await import('./worker.mjs');
+    let f, seen = 0;
+    const look = () => { if (Date.now() - seen > 5000) { seen = Date.now(); reportLost(HOME, a); } return waiting(a); };
+    while (!(f = look()).length && Date.now() < end) await sleep(Math.min(500, Math.max(0, end - Date.now())));
+    if (!f.length) { console.log('No request yet.'); process.exit(0); }
     console.log(f.join('\n'));
     // Codex does not resume when a background command ends, so queue a message for the thread that started the wait.
-    const t = process.env.CODEX_THREAD_ID;
+    // A wait with a time limit runs in the foreground, where that thread reads the output itself.
+    const t = s === Infinity && process.env.CODEX_THREAD_ID;
     if (t && /^[0-9a-f-]{36}$/i.test(t)) spawn(`codex queue --thread ${t} --message "Board request arrived for project ${a}. Handle the inbox."`, { shell: true, stdio: 'ignore', windowsHide: true });
   } else if (cmd === 'ack') {
     for (const n of rest) {
@@ -238,5 +247,8 @@ try {
       renameSync(from, join(box(a), 'done', n)); console.log('Moved: ' + n);
     }
     console.log('Left in new/:\n' + waiting(a).join('\n') + '\nNext: start the wait again now.');
-  } else die(readFileSync(SELF, 'utf8').split('\n').slice(1, 11).join('\n').replace(/^\/\/ ?/gm, ''));
+  } else if (cmd === 'worker') {
+    const r = await (await import('./worker.mjs')).worker(SELF, HOME, [a, ...rest]);
+    if (r) out(r);
+  } else die(readFileSync(SELF, 'utf8').split('\n').slice(1, 12).join('\n').replace(/^\/\/ ?/gm, ''));
 } catch (e) { die(e.message); }

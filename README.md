@@ -38,9 +38,27 @@ git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/
 
 Start it in Codex by typing `$set` and choosing it from the list (full name: `$set-orchestration:set-orchestration`), or with `/set-orchestration` in Antigravity. The rules are in `references/other-agents.md`. The local board opens only on your own computer, keeps its cards apart from the Claude board, and has no buttons for opening Claude sessions. The Claude hooks that block mistakes do not run there. Not tested yet: a full working session in either tool, and waking Codex from a board request.
 
+## Any other CLI, any LLM
+
+The main session can be any agent program that can run shell commands on your computer, on any model, including local ones. If it has no subagent tool, or you want a model it cannot run, the skill starts other command-line agents as background workers (`server/worker.mjs`). The main session and each worker can use different programs, for example planning in one and coding in another.
+
+1. Clone the skill into `~/.agents/skills/set-orchestration` as above. Codex, Gemini CLI, OpenCode, Qwen Code, Copilot CLI, Crush, Goose and Mistral Vibe read that folder.
+2. Start it with that program's skill command. In a program without skills, type:
+
+   ```
+   Read ~/.agents/skills/set-orchestration/references/other-agents.md and work as the main session it describes, for this folder.
+   ```
+
+- Built-in workers: Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, OpenCode, Crush, Goose, Mistral Vibe, aider. Add any other program as a short entry in `~/.agents/orchestration-board/agents.json` (format in `references/other-agents.md`).
+- Each program must be installed and signed in by you.
+- By default a worker only gets that program's limited mode. Turning its approvals off (`--full`) needs your yes. The limits differ: OpenCode runs shell commands without asking even by default, Qwen Code can edit outside the folder, and Crush and Goose run only with approvals off.
+- Programs that a finished background command cannot wake pick up board buttons only while workers run or when you write again.
+- Checked with the real programs on Linux against a stand-in model server. Not tested: real models, Windows and macOS.
+
 ## Requirements
 
 - **Claude desktop app (Windows/macOS), Code tab**: local sessions on your own machine. This is the main tested setup and the only one with sub-sessions.
+- **Any other agent CLI** (Codex, Gemini, OpenCode, …): subagents or workers, and the local board.
 - **Claude terminal CLI (`claude`)**: subagents and the local board instead. The VS Code / JetBrains extensions follow the same path but are not tested.
 - **Not supported**: cloud sessions (claude.ai/code).
 - **Node.js 18 or later**: runs the skill's hooks, the registration script and the board's launcher.
