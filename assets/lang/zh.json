@@ -1,6 +1,7 @@
 {
  "_name": "Simplified Chinese",
  "Orchestration Board": "编排看板",
+ "Board": "看板",
  "Project": "项目",
  "Project settings": "项目设置",
  "Asks the main session to check every card in this project against its real state. It does not start or hand off any session": "请总控会话将本项目的所有卡片与实际状态逐一核对。不会启动或移交任何会话",

@@ -1,6 +1,7 @@
 {
  "_name": "Japanese",
  "Orchestration Board": "オーケストレーションボード",
+ "Board": "ボード",
  "Project": "プロジェクト",
  "Project settings": "プロジェクト設定",
  "Asks the main session to check every card in this project against its real state. It does not start or hand off any session": "メインセッションに、このプロジェクトの全カードを実際の状態と照合するよう依頼します。セッションの開始や引き継ぎは行いません",

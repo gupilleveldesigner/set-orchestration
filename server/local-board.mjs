@@ -29,6 +29,7 @@ Object.assign(process.env, { BOARD_REGISTRY: join(HOME, 'projects.json'), BOARD_
 const COLLS = ['cards', 'sessions', 'projects'];
 const ID_RE = /^(?!__)[A-Za-z0-9_-]{1,64}$/;
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const STATIC = { '/manifest.webmanifest': 'application/manifest+json; charset=utf-8', '/sw.js': 'text/javascript; charset=utf-8', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png' };
 const die = (m) => { console.error(m); process.exit(1); };
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
 const splitPath = (p) => {
@@ -37,7 +38,7 @@ const splitPath = (p) => {
   return [c, id];
 };
 // Raise this when the running server must be replaced by newer code: `start` restarts a server that reports a lower number.
-const REV = 1;
+const REV = 2;
 const LANES = ['todo', 'doing', 'decide', 'done'];
 // What is wrong with a card's filing fields. The board page (oddItems in assets/board.html) shows such cards as "Misfiled cards".
 // With old, only fields whose value changes are checked, so a card that is already misfiled can still be edited and repaired.
@@ -86,7 +87,8 @@ const SHIM = `(() => {
   window.BOARD_LOCAL = ${JSON.stringify(`node "${SELF.replace(/\\/g, '/')}"`)};
   window.claude = { use: async (n) => caps[n] || null };
 })();`;
-const PAGE = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style><script src="/shim.js"></script></head><body>';
+// <head> is left open: board.html starts with head tags, and Chrome ignores a manifest link outside <head>.
+const PAGE = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style><script src="/shim.js"></script>';
 
 async function serve() {
   mkdirSync(BLOBS, { recursive: true });
@@ -141,6 +143,16 @@ async function serve() {
         return json(404, { error: 'Not found.' });
       }
       if (path === '/') return send(200, 'text/html; charset=utf-8', PAGE + readFileSync(join(ROOT, 'assets/board.html'), 'utf8') + '</body></html>');
+      if (Object.hasOwn(STATIC, path)) {
+        if (path === '/sw.js') res.setHeader('service-worker-allowed', '/');
+        const body = readFileSync(join(ROOT, 'assets', path));
+        if (path !== '/manifest.webmanifest') return send(200, STATIC[path], body);
+        // The app name follows the browser's language, using the board's own translations.
+        const m = JSON.parse(body), l = /^[a-z]{2}/i.exec(req.headers['accept-language'] || '')?.[0].toLowerCase();
+        let t = {}; try { t = readJson(join(ROOT, 'assets/lang', l + '.json')); } catch { /* no or broken translation: English, as on the page */ }
+        for (const k of ['name', 'short_name']) m[k] = t[m[k]] || m[k];
+        return send(200, STATIC[path], JSON.stringify(m));
+      }
       if (path === '/shim.js') return send(200, 'text/javascript; charset=utf-8', SHIM);
       if (path === '/api/ping') return json(200, { board: 'set-orchestration', home: HOME, rev: REV });
       if (path === '/api/db') return json(200, load());

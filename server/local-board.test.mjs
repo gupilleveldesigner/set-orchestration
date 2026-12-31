@@ -71,7 +71,7 @@ try {
   const oldS = createServer((q, r) => { r.end(JSON.stringify(q.url === '/api/stop' ? { ok: true } : { board: 'set-orchestration', home: join(T, 'home') })); if (q.url === '/api/stop') { oldS.close(); oldS.closeAllConnections(); } });
   await new Promise((r) => oldS.listen(PORT, '127.0.0.1', r));
   await new Promise((r) => spawn(process.execPath, [S, 'start'], { env }).on('exit', r));
-  assert.equal((await (await fetch(U + '/api/ping')).json()).rev, 1);
+  assert.equal((await (await fetch(U + '/api/ping')).json()).rev, 2);
 
   // Other sites must not write or read through the browser.
   const J = { 'content-type': 'application/json' }, del = JSON.stringify({ op: 'delete', path: 'cards/a' });
@@ -79,6 +79,16 @@ try {
   assert.equal(await raw('/api/db', { 'content-type': 'text/plain' }, del), 403);
   assert.equal(await raw('/api/db', { host: 'evil.example' }), 403);
   assert.equal(await raw('/lang/..%2f..%2fSKILL.md', {}), 404);
+
+  // Installable as an app: the manifest link must sit in <head>, and its files must be served.
+  assert.match(await (await fetch(U)).text(), /^(?:(?!<\/head>|<body)[\s\S])*<link rel="manifest"/);
+  for (const [f, type] of [['manifest.webmanifest', 'application/manifest+json'], ['sw.js', 'text/javascript'], ['icon-192.png', 'image/png'], ['icon-512.png', 'image/png']]) {
+    const r = await fetch(U + '/' + f);
+    assert.equal(r.status, 200, f); assert.ok(r.headers.get('content-type').startsWith(type), f);
+    if (f === 'sw.js') assert.equal(r.headers.get('service-worker-allowed'), '/');
+  }
+  for (const [al, name] of [['ko-KR,ko;q=0.9', '보드'], ['en-US', 'Board'], ['../x', 'Board'], ['fr', 'Board']])
+    assert.equal((await (await fetch(U + '/manifest.webmanifest', { headers: { 'accept-language': al } })).json()).short_name, name, al);
 
   // Board request -> wait ends -> ack.
   const w = spawn(process.execPath, [S, 'wait', 'demo'], { env }); let got = ''; w.stdout.on('data', (d) => { got += d; });
