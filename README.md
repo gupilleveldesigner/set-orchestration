@@ -19,6 +19,7 @@ Then open your project folder in the Claude desktop app (Code tab) and type `/se
 - In a git repository, gives every sub-session that changes files its own branch and worktree, then merges the branch locally once the work passes its check. Pushing still needs your approval.
 - Reads the actual files before reporting, even when a sub-session says "done".
 - Compacts the board-connected main session by itself when it sits idle with 160,000+ tokens, about 5 minutes before its 1-hour prompt cache expires (`hooks/idle-compact.ts`, Claude Code 2.1.286 or later). Other sessions are not touched.
+- Keeps prompt-cache costs down: a follow-up goes back to a session while its cache is warm, and to a new session with a short handoff file once a long one has gone cold. Long-running loops start fresh on every run from an instructions file and a state file of at most 10 lines (`references/recurring.md`).
 - Archives sub-sessions whose output is verified and that have nothing left to do, to free memory.
 - Registers the project on an **orchestration board** (a Claude artifact): add cards, make decisions, and the orchestrator picks them up from its inbox.
 

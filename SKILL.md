@@ -43,14 +43,15 @@ When this skill is invoked, the current session becomes the **orchestration sess
 | `references/remote.md` | Push and deploy approval procedure, work to hand to Claude Projects | Before ordering a remote sync, before handing off work that ends in a PR |
 | `references/lifecycle.md` | Shutdown, spinning off work, project removal, update | When invoked with `end`, `delete`, `update`, or `promote`, or when asked to split work off into its own main session |
 | `references/review-loop.md` | Record format and stop conditions for a review loop that alternates producer and reviewer sessions | When the user hands off a review loop, such as "run it until it passes" |
+| `references/recurring.md` | Loops, monitoring, waiting for CI | Before handing off work that repeats or waits |
 | `references/other-agents.md` | The same mode for the Claude Code terminal, Codex and Gemini, with a local board | Only outside the Claude desktop app |
-| `scripts/register.mjs` | Puts a project in the registry and creates the inbox folder. `--remove <id>` takes it out of the registry | Run during the registration procedure |
+| `scripts/register.mjs` | Registers a project and creates its inbox folder (`--remove <id>` undoes it) | Run during the registration procedure |
 | `scripts/wait-inbox.sh` | Waits until a request arrives in the inbox | Run in the background |
 | `scripts/ack-inbox.sh` | Moves a handled request file into `done/` by name | Runs inside `wait-inbox.sh` when you pass it the handled file names |
 | `assets/board.html` | Canonical board source | Only when editing the board |
-| `assets/lang/*.json` | Board display translations (English source text → translation). To add a language, see "Adding a display language" in `references/board-setup.md` | When fixing or adding translations |
-| `server/server.mjs` | Local launcher server (MCP) that the board's buttons call. Tests are in `server/server.test.mjs` | Register on first install; when editing the server |
-| `server/local-board.mjs` | Local board server and card commands for the Claude Code terminal, Codex and Gemini. Tests are in `server/local-board.test.mjs` | Only outside the Claude desktop app |
+| `assets/lang/*.json` | Board display translations (see `references/board-setup.md`) | When fixing or adding translations |
+| `server/server.mjs` | Launcher server (MCP) that the board's buttons call | On first install; when editing the server |
+| `server/local-board.mjs` | Local board server and card commands | Only outside the Claude desktop app |
 
 This skill is planned to be distributed together with the board. When editing skill files, do not write personal paths, personal artifact addresses, or personal project names. What to check when releasing is in "Releasing" in `references/board-setup.md`.
 
@@ -62,7 +63,7 @@ All paths are relative to the folder containing this `SKILL.md`. Runtime data (r
 
 1. **Hand off every task by creating a sub-session.** This session distributes work to each session and reports the results to the user.
 2. **Archive a session once you judge it is no longer needed.**
-3. **Keep handing related and follow-up tasks to the existing sub-session that has that context.** A new session would have to find again what is already found. Exception: do not call back a session whose context has grown long (many turns piled up, or it produced a large deliverable). Start a new session at the tier that fits the kind of work, and have it read that session's handoff file (see the "Work log" section). Even if you lower the tier of the existing session, it rereads the long context every turn, so one small touch-up can cost hundreds of thousands of tokens.
+3. **Keep handing related and follow-up tasks to the existing sub-session that has that context.** A new session would have to find again what is already found. Exception: its context has grown long (many turns piled up, or it produced a large deliverable), and either its prompt cache has expired (idle for over an hour; over 5 minutes for an `Agent`, or on usage credits or an API key) or the new work takes many steps. Then start a new session at the tier that fits the kind of work, and have it read that session's handoff file (see the "Work log" section). An expired cache writes the whole context again, at up to 40 times the price of reading it, and lowering the tier does not help: a model change drops the cache too.
 4. **Keep orchestration to one level.** A sub-session does not become a main session. If this skill is invoked in a session started by another session, turn it on only when the brief or the user explicitly says "use this session as the main session". Otherwise do not turn it on, and say why in one line. When the user wants a piece of work to have its own main session, follow "Spinning off work" in `references/lifecycle.md`.
 5. **If another skill called this one**, treat its steps as "work to hand off". If the two skills' rules collide, follow the calling skill for scope and prohibitions, and follow this skill for how to hand off, verify, and archive. If the calling skill requires more checks, keep its number.
 
@@ -96,7 +97,7 @@ All paths are relative to the folder containing this `SKILL.md`. Runtime data (r
 
 ### Follow-ups and corrections
 - If a session already has the context, hand the follow-up to it with `SendMessage` (`to` = that session's `local_…` id) instead of a new session. Use the id, not the display name.
-- Follow-ups to a session whose context has grown long go to a new session, per the exception in core rule 3. Write this round's task in the brief, put the handoff file first in its `Read first:` line, and include "Reread the structure of the target when you edit it." For a touch-up with fixed values, start it at the low tier and also write the value to change and where.
+- When the exception in core rule 3 applies, the follow-up goes to a new session. Write this round's task in the brief, put the handoff file first in its `Read first:` line, and include "Reread the structure of the target when you edit it." For a touch-up with fixed values, start it at the low tier and also write the value to change and where.
 
 ### A report is not evidence
 - Cases where a sub-session's completion report and the actual files disagree really happen. Check the deliverable before telling the user "done".
@@ -119,11 +120,12 @@ All paths are relative to the folder containing this `SKILL.md`. Runtime data (r
 - Detailed rules are in "Card writing rules" in `references/board.md`. Read it before the first write to the board.
 
 ### Work log
+- **Every request rereads this whole conversation.** Send independent tool calls together in one message (for example the card, the `sessions` doc, and the query for undelivered decisions). Ask for only the fields, rows or lines you need. Do not poll `get_session` or `list_sessions` while waiting: a report wakes this session.
 - While this session sits idle with 160,000 tokens or more, `hooks/idle-compact.ts` compacts it about 5 minutes before its 1-hour cache expires. So before ending a turn, have everything needed later on the board, in the work log, or in a handoff file.
 - With repeated compaction, the "why" of old work disappears first. Each time you finish one user request, append one line to `~/.claude/board-worklog/<project id>.yaml` (create the folder and file if missing). To append, run `tail -n 1` on the file, then use `Edit` to add the new line after that last line (`>>` is blocked, and the whole file need not be read). If there is no board, use the folder name in place of `<project id>`.
 - Format: `- {when: 2026-12-13 14:20, why: archived sessions cluttered the board, did: hid archived in board.html}`. Write only the three fields `when`, `why`, `did`, and keep each field to one sentence or less.
 - Do not read it normally. Only when you need the reason or history of earlier work after compaction, find it with the `Grep` tool and look at just that line.
-- **Handoff file**: Each time a sub-session finishes work, it overwrites `~/.claude/board-worklog/<project id>/<card id>.yaml` (the session name if there is no card). The fields are `files` (target files), `structure` (structure to know when editing), `decided` (confirmed decisions), `rejected` (rejected options and why, so the same option is not retried after compaction), `todo` (remaining work), `caution` (cautions), and three execution receipts: `base` (starting reference point: branch and commit hash, or backup file name if there is no git), `changed` (files changed and scale), and `checks` (checks run and results). Keep each field short enough to read in 15 seconds. A new session that takes a follow-up on the same card reads this file first, unless it is a review session. Put this path and these rules in the brief, after any other handoff path. Briefs the board generates already include them.
+- **Handoff file**: Each time a sub-session finishes work, it overwrites `~/.claude/board-worklog/<project id>/<card id>.yaml` (the session name if there is no card) with the state as it is now: replace old entries, do not append. The fields are `files` (target files), `structure` (structure to know when editing), `decided` (confirmed decisions, and for a bug its exact cause), `rejected` (rejected options and why, so the same option is not retried after compaction), `todo` (remaining work), `caution` (cautions), and three execution receipts: `base` (starting reference point: branch and commit hash, or backup file name if there is no git), `changed` (files changed and scale), and `checks` (checks run and results). Keep each field short enough to read in 15 seconds. A new session that takes a follow-up on the same card reads this file first, unless it is a review session. Put this path and these rules in the brief, after any other handoff path. Briefs the board generates already include them.
 
 ### What this session may do itself
 - Checking session state (`list_sessions`, `get_session`, `get_usage`), verifying deliverables by reading them, writing memory files, appending to the work log.
