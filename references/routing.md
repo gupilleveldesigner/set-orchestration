@@ -104,8 +104,8 @@ Mid and low proceed without asking.
 
 If a lowered session fails verification once, do not have it redo the work at the same tier. Raise it to top in the order below, and send it the failures as the check reported them. Ask first only if the section above applies. Outside a review loop, if work at top fails the same criterion twice, stop and ask the user (with a board, on a `decide` card).
 
-1. Raise the same session to top (the top model and the main session's effort) with `set_session_model` and `set_session_effort`. The context remains, so this is cheaper than a new session. If top is above the main session, skip this step.
-2. If top is above the main session, `set_session_model` is missing or refused, or the work ran as a subagent, run it anew at the top tier and write the reason it failed in the brief.
+1. Raise the same session to top (the top model and the main session's effort) with `set_session_model` and `set_session_effort`. The context remains, but the new model has no cache of it and reads all of it at the full price once. So do this only while its context is short; if it has grown long, or top is above the main session, skip this step.
+2. If you skipped step 1, `set_session_model` is missing or refused, or the work ran as a subagent, run it anew at the top tier, with the handoff file in its `Read first:` line and the reason it failed in the brief.
 
 ## Usage
 
