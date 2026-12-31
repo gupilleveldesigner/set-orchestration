@@ -36,7 +36,7 @@ The same skill also runs a Codex or Gemini (Antigravity app or its CLI, `agy`) s
 git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration
 ```
 
-Start it in Codex by typing `$set` and choosing it from the list (full name: `$set-orchestration:set-orchestration`), or with `/set-orchestration` in Antigravity. The rules are in `references/other-agents.md`. The local board opens only on your own computer, keeps its cards apart from the Claude board, and has no buttons for opening Claude sessions. The Claude hooks that block mistakes do not run there. Not tested yet: a full working session in either tool, and waking Codex from a board request.
+Start it in Codex by typing `$set` and choosing it from the list (full name: `$set-orchestration:set-orchestration`), or with `/set-orchestration` in Antigravity. The rules are in `references/other-agents.md`. The local board opens only on your own computer, keeps its cards apart from the Claude board, and has no buttons for opening Claude sessions. You can install it as an app from the Chrome menu. The Claude hooks that block mistakes do not run there. Not tested yet: a full working session in either tool, and waking Codex from a board request.
 
 ## Requirements
 

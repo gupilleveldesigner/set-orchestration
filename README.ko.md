@@ -26,7 +26,7 @@ Claude Code는 `~/.claude/skills`에 있는 스킬만 읽습니다. 목록에 `/
 git clone https://github.com/gupilleveldesigner/set-orchestration.git ~/.agents/skills/set-orchestration
 ```
 
-Codex에서는 `$set`을 입력해 목록에서 고르고(전체 이름 `$set-orchestration:set-orchestration`), Antigravity에서는 `/set-orchestration`으로 켭니다. 규칙은 `references/other-agents.md`에 있습니다. 로컬 보드는 내 컴퓨터에서만 열리고, Claude 보드와 카드를 따로 가지며, Claude 세션을 여는 버튼은 없습니다. 실수를 막는 Claude 훅도 동작하지 않습니다. 두 도구에서 실제 작업을 처음부터 끝까지 돌려 보는 것과, 보드 요청으로 Codex를 깨우는 것은 아직 시험하지 않았습니다.
+Codex에서는 `$set`을 입력해 목록에서 고르고(전체 이름 `$set-orchestration:set-orchestration`), Antigravity에서는 `/set-orchestration`으로 켭니다. 규칙은 `references/other-agents.md`에 있습니다. 로컬 보드는 내 컴퓨터에서만 열리고, Claude 보드와 카드를 따로 가지며, Claude 세션을 여는 버튼은 없습니다. Chrome 메뉴에서 앱으로 설치할 수 있습니다. 실수를 막는 Claude 훅도 동작하지 않습니다. 두 도구에서 실제 작업을 처음부터 끝까지 돌려 보는 것과, 보드 요청으로 Codex를 깨우는 것은 아직 시험하지 않았습니다.
 
 ## 요구 환경
 

@@ -1,6 +1,7 @@
 {
  "_name": "Korean",
  "Orchestration Board": "오케스트레이션 보드",
+ "Board": "보드",
  "Project": "프로젝트",
  "Project settings": "프로젝트 설정",
  "Asks the main session to check every card in this project against its real state. It does not start or hand off any session": "총괄 세션에 이 프로젝트의 카드 전체를 실제 상태와 맞춰 보라고 요청합니다. 세션을 새로 시작하거나 이어 맡기지는 않습니다",
